@@ -1,6 +1,7 @@
 /data/raw
 /data/processed
 .vscode/
+/Documentation/
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

@@ -1,6 +1,8 @@
 """Download dos dados BTS On-Time Performance (um CSV por mes) para data/raw/.
 
-Uso (a partir da raiz do repositorio):
+site: www.transtats.bts.gov/DL_SelectFields.aspx?gnoyr_VQ=FGJ&QO_fu146_anzr=b0-gvzr
+
+Uso:
     python -m src.data.download                       # 2022 e 2023, todos os meses
     python -m src.data.download --years 2022 --months 1 2
     python -m src.data.download --force               # volta a descarregar tudo
@@ -35,7 +37,7 @@ DEFAULT_RAW_DIR = REPO_ROOT / "data" / "raw"
 DEFAULT_YEARS = [2022, 2023]
 DEFAULT_COLUMNS = [
     # Year time features
-    "Year", "Month", "DayofMonth", "DayOfWeek",
+    "Year", "Month", "DayofMonth", "DayOfWeek", "Quarter", "FlightDate",
     # Airline and flight features
     "DOT_ID_Reporting_Airline", "Tail_Number", "Flight_Number_Reporting_Airline",
     # Route features
@@ -50,10 +52,6 @@ DEFAULT_COLUMNS = [
     # Filters that won't appear as features
     "Cancelled", "Diverted",
 ]
-
-# UNKNOWNS:
-# DayOfWeek = 9
-# Origin, Dest = ZZZ 
 
 CHUNK_SIZE = 200_000
 log = logging.getLogger("download")

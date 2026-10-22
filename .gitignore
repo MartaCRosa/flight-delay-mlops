@@ -2,6 +2,7 @@
 /data/processed
 .vscode/
 /Documentation/
+.Ds_Store
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

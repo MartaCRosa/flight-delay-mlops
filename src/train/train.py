@@ -6,9 +6,8 @@ log and register the model in MLflow.
 
 Usage (from the repository root):
     python -m src.train.train
-    python -m src.train.train --data path/to/file.parquet --sample 200000
 
-Environment variables (same names as the course tutorial):
+Environment variables:
     MLFLOW_TRACKING_URI     MLflow server; unset = local store in src/mlflow/ (mlflow.db + mlruns/)
     MLFLOW_EXPERIMENT_NAME  default: flight-delay
     MLFLOW_MODEL_NAME       default: flight-delay-classifier
@@ -36,7 +35,7 @@ from sklearn.preprocessing import TargetEncoder
 
 from src.train.prepare_dataset import DATE_COL, DEFAULT_DATA_PATH, TARGET, load_dataset, split_temporal
 
-# Fixed LightGBM parameters (from fit_lgb in notebook 03). Change only this block.
+# Fixed LightGBM parameters.
 N_ESTIMATORS = 600          # max number of trees (early stopping usually stops before)
 LEARNING_RATE = 0.1
 NUM_LEAVES = 127
@@ -69,7 +68,6 @@ def setup_mlflow() -> None:
             mlflow.create_experiment(EXPERIMENT_NAME, artifact_location=(LOCAL_MLFLOW_DIR / "mlruns").as_uri())
     mlflow.set_experiment(EXPERIMENT_NAME)
 
-
 # Used to evaluate the model on the test months, plus the baseline of always predicting on_time
 def evaluate(y_true: pd.Series, y_pred: np.ndarray) -> dict[str, float]:
     """Test metrics, plus the F1 macro of always predicting on_time as a reference."""
@@ -81,7 +79,6 @@ def evaluate(y_true: pd.Series, y_pred: np.ndarray) -> dict[str, float]:
         **{f"f1_{c}": float(v) for c, v in zip(CLASSES, per_class)},
         "baseline_f1_macro": f1_score(y_true, baseline, labels=CLASSES, average="macro"),
     }
-
 
 # Used to train the model, evaluate it and log it in MLflow
 def train(data_path: Path, sample: int | None = None) -> int:

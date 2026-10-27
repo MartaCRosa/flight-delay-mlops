@@ -3,6 +3,7 @@
 .vscode/
 /Documentation/
 .Ds_Store
+/src/mlflow/
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

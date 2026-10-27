@@ -6,7 +6,7 @@ The parquet is produced previously and is already ready to use:
 - FlightDate: only used for the split, not a model feature.
 
 Usage:
-    from src.data.prepare_dataset import load_dataset, split_temporal
+    from src.train.prepare_dataset import load_dataset, split_temporal
     splits = split_temporal(load_dataset())
 """
 

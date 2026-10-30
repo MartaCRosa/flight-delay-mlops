@@ -1,6 +1,7 @@
 /data/raw
 /data/processed
 .vscode/
+.claude/
 /Documentation/
 .Ds_Store
 /src/mlflow/

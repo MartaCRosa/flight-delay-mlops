@@ -16,3 +16,4 @@ requests==2.34.2
 ruff==0.17.1
 scikit-learn==1.9.1
 scipy==1.17.1
+xgboost==3.4.1

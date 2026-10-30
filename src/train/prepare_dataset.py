@@ -1,13 +1,15 @@
-"""Load the training dataset and split it in time (train / validation / test).
+"""Load the training and test datasets and split train / validation / test.
 
-The parquet is produced previously and is already ready to use:
-- the selected features;
-- DelaySeverity: the target (on_time / moderate_delay / severe_delay);
-- FlightDate: only used for the split, not a model feature.
+Both parquets are produced in pre-processing:
+- train (default train_clean.parquet): the features + DelaySeverity, rows in time order.
+  Its last rows (val_frac, set in train.py) are the validation set (early stopping).
+- test (test.parquet): the most recent months, with the raw columns.
+  Only the training columns are kept.
+DelaySeverity stays as 0/1/2 (XGBoost needs numeric classes); LABELS has their names.
 
 Usage:
-    from src.train.prepare_dataset import load_dataset, split_temporal
-    splits = split_temporal(load_dataset())
+    from src.train.prepare_dataset import load_splits
+    splits = load_splits(val_frac=0.15)
 """
 
 from __future__ import annotations
@@ -15,26 +17,29 @@ from pathlib import Path
 import pandas as pd
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_DATA_PATH = REPO_ROOT / "data" / "processed" / "flights_train.parquet"
+DEFAULT_TRAIN_PATH = REPO_ROOT / "data" / "processed" / "train_clean.parquet"
+DEFAULT_TEST_PATH = REPO_ROOT / "data" / "processed" / "test.parquet"
 
 TARGET = "DelaySeverity"
-DATE_COL = "FlightDate"
-
-# Temporal split
-VAL_START = pd.Timestamp("2023-07-01")   # validation (early stopping): Jul to Sep 2023
-TEST_START = pd.Timestamp("2023-10-01")  # test: from Oct 2023 onwards
+LABELS = {0: "on_time", 1: "moderate_delay", 2: "severe_delay"}
 
 
-def load_dataset(path: Path = DEFAULT_DATA_PATH) -> pd.DataFrame:
-    """Read the training parquet."""
-    return pd.read_parquet(path)
+# Used to convert the raw HHMM times in the test set to minutes since midnight.
+def hhmm_to_minutes(t: pd.Series) -> pd.Series:
+    #HHMM -> minutes since midnight (2400 -> 0)
+    t = t % 2400
+    return (t // 100) * 60 + t % 100
 
 
-def split_temporal(df: pd.DataFrame) -> dict[str, pd.DataFrame]:
-    """Split by FlightDate into {"train", "val", "test"}."""
-    date = pd.to_datetime(df[DATE_COL])
-    return {
-        "train": df[date < VAL_START],
-        "val": df[(date >= VAL_START) & (date < TEST_START)],
-        "test": df[date >= TEST_START],
-    }
+def load_splits(val_frac: float, train_path: Path = DEFAULT_TRAIN_PATH, test_path: Path = DEFAULT_TEST_PATH) -> dict[str, pd.DataFrame]:
+    """Return {"train", "val", "test"}, all with the training columns; the last val_frac of train is "val"."""
+    train = pd.read_parquet(train_path)
+    test = pd.read_parquet(test_path)
+
+    # the test has the raw times: derive the same columns as the notebook, then keep the training ones
+    test["CRSDepMinutes"] = hhmm_to_minutes(test["CRSDepTime"])
+    test["CRSArrMinutes"] = hhmm_to_minutes(test["CRSArrTime"])
+    test = test[train.columns]
+
+    cut = int(len(train) * (1 - val_frac))
+    return {"train": train.iloc[:cut], "val": train.iloc[cut:], "test": test}

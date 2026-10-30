@@ -1,21 +1,15 @@
 """Train the flight delay classifier and register it in MLflow.
 
-Steps: read the train and test parquets, keep the last VAL_FRAC of train for validation,
-fit target encoding + XGBoost, evaluate on the test months, log the parameters and the
-validation / test metrics in MLflow and, if it beats the "always on_time" baseline,
-register the model.
+Steps: read the splits with the features ready (prepare_dataset.py), fit target encoding +
+XGBoost (early stopping on validation), log the parameters and the validation / test metrics
+in MLflow and, if it beats the "always on_time" baseline on test, register the model.
 
 Usage (from the repository root):
-    python -m src.train.train
+    python -m src.train.train --train data/processed/train_clean.parquet --test data/processed/test.parquet
 
 Environment variables:
     MLFLOW_TRACKING_URI     MLflow server; unset = local store in src/mlflow/ (mlflow.db + mlruns/)
-    MLFLOW_EXPERIMENT_NAME  default: flight-delay
-    MLFLOW_MODEL_NAME       default: flight-delay-classifier
-    COMMIT_SHA              optional; added as an alias of the registered version
 """
-
-from __future__ import annotations
 
 import argparse
 import logging
@@ -27,8 +21,6 @@ import mlflow
 import numpy as np
 import pandas as pd
 import xgboost as xgb
-from mlflow.models import infer_signature
-from mlflow.tracking import MlflowClient
 from sklearn.compose import ColumnTransformer
 from sklearn.metrics import balanced_accuracy_score, f1_score
 from sklearn.model_selection import StratifiedKFold
@@ -36,7 +28,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import TargetEncoder
 from sklearn.utils.class_weight import compute_sample_weight
 
-from src.train.prepare_dataset import DEFAULT_TEST_PATH, DEFAULT_TRAIN_PATH, LABELS, TARGET, load_splits
+from src.train.prepare_dataset import LABELS, TARGET, load_splits
 
 # Fraction of the training rows (the most recent ones) used for validation / early stopping.
 VAL_FRAC = 0.15
@@ -54,9 +46,8 @@ RANDOM_STATE = 42
 CLASSES = list(LABELS)      # 0, 1, 2
 BASELINE_CLASS = 0          # on_time
 
-EXPERIMENT_NAME = os.getenv("MLFLOW_EXPERIMENT_NAME", "flight-delay")
-MODEL_NAME = os.getenv("MLFLOW_MODEL_NAME", "flight-delay-classifier")
-COMMIT_SHA = os.getenv("COMMIT_SHA")
+EXPERIMENT_NAME = "flight-delay"
+MODEL_NAME = "flight-delay-classifier"
 
 # Local MLflow store, used when MLFLOW_TRACKING_URI is not set
 LOCAL_MLFLOW_DIR = Path(__file__).resolve().parents[1] / "mlflow"   # src/mlflow/
@@ -92,14 +83,12 @@ def train(train_path: Path, test_path: Path, sample: int | None = None) -> int:
     if sample and len(splits["train"]) > sample:
         splits["train"] = splits["train"].sample(n=sample, random_state=RANDOM_STATE)
 
-    # 3. Features are every column except the target
+    # 3. Features are every column except the target, already built by load_splits:
+    # nominal columns come as text, the rest as float
     X = {k: d.drop(columns=[TARGET]) for k, d in splits.items()}
     y = {k: d[TARGET] for k, d in splits.items()}
     categorical = [c for c in X["train"].columns if not pd.api.types.is_numeric_dtype(X["train"][c])]
     numeric = [c for c in X["train"].columns if c not in categorical]
-    # nominal columns as text, the same way /classify will receive them;
-    # numeric columns as float, so /classify can send missing values (int columns can't hold NaN)
-    X = {k: x.astype({**{c: "float64" for c in numeric}, **{c: str for c in categorical}}) for k, x in X.items()}
     log.info("rows: %s | numeric: %s | categorical: %s", {k: len(v) for k, v in y.items()}, numeric, categorical)
 
     # 4. Encoding + XGBoost. Early stopping needs the encoded validation set, so both are fitted separately and then joined in one Pipeline.
@@ -124,13 +113,12 @@ def train(train_path: Path, test_path: Path, sample: int | None = None) -> int:
     )
     pipeline = Pipeline([("encoder", encoder), ("model", model)])
 
-    # 5. Evaluate on the test months
-    test_metrics = evaluate(y["test"], pipeline.predict(X["test"]))
-    log.info("test metrics: %s", {k: round(v, 4) for k, v in test_metrics.items()})
+    # 5. Evaluate on the validation and test months
+    metrics = {k: evaluate(y[k], pipeline.predict(X[k])) for k in ("val", "test")}
+    for k, m in metrics.items():
+        log.info("%s metrics: %s", k, {name: round(v, 4) for name, v in m.items()})
 
-    # 6. Compute the validation metrics and log the parameters and all the metrics in MLflow
-    val_metrics = evaluate(y["val"], pipeline.predict(X["val"]))
-    log.info("validation metrics: %s", {k: round(v, 4) for k, v in val_metrics.items()})
+    # 6. Log the parameters and the metrics in MLflow
     setup_mlflow()
     with mlflow.start_run():
         mlflow.log_params({
@@ -143,21 +131,19 @@ def train(train_path: Path, test_path: Path, sample: int | None = None) -> int:
             **{f"rows_{k}": len(v) for k, v in y.items()},
         })
         mlflow.log_dict({"numeric": numeric, "categorical": categorical}, "features.json")
-        mlflow.log_metrics({**{f"val_{k}": v for k, v in val_metrics.items()},
-                            **{f"test_{k}": v for k, v in test_metrics.items()}})
+        mlflow.log_metrics({f"{k}_{name}": v for k, m in metrics.items() for name, v in m.items()})
 
         # 7. Register the model only if it beats the baseline on the test months
+        test_metrics = metrics["test"]
         if test_metrics["f1_macro"] <= test_metrics["baseline_f1_macro"]:
             log.error("F1 macro %.4f does not beat the baseline %.4f: model not registered",
                       test_metrics["f1_macro"], test_metrics["baseline_f1_macro"])
             return 1
 
-        example = X["train"].head(100)
         info = mlflow.sklearn.log_model(
             pipeline,
             name="model",
-            signature=infer_signature(example, pipeline.predict(example)),
-            input_example=example.head(5),
+            input_example=X["train"].head(5),   # MLflow infers the signature from it
             registered_model_name=MODEL_NAME,
             # MLflow saves sklearn models with skops, which only accepts the types listed here
             skops_trusted_types=[
@@ -167,16 +153,14 @@ def train(train_path: Path, test_path: Path, sample: int | None = None) -> int:
                 "xgboost.sklearn.XGBClassifier",
             ],
         )
-        if COMMIT_SHA:
-            MlflowClient().set_registered_model_alias(MODEL_NAME, COMMIT_SHA, info.registered_model_version)
         log.info("registered %s version %s", MODEL_NAME, info.registered_model_version)
     return 0
 
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--train", type=Path, default=DEFAULT_TRAIN_PATH)
-    p.add_argument("--test", type=Path, default=DEFAULT_TEST_PATH)
+    p.add_argument("--train", type=Path, required=True, help="train parquet: the features + DelaySeverity")
+    p.add_argument("--test", type=Path, required=True, help="test parquet, with the raw columns")
     p.add_argument("--sample", type=int, help="train on N random training rows (quick tests)")
     args = p.parse_args(argv)
 

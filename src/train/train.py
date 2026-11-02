@@ -7,8 +7,7 @@ in MLflow and, if it beats the "always on_time" baseline on test, register the m
 Usage (from the repository root):
     python -m src.train.train --train data/processed/train_clean.parquet --test data/processed/test.parquet
 
-Environment variables:
-    MLFLOW_TRACKING_URI     MLflow server; unset = local store in src/mlflow/ (mlflow.db + mlruns/)
+Settings (.env): MLFLOW_TRACKING_URI and MLFLOW_ARTIFACT_LOCATION.
 """
 
 import argparse
@@ -21,6 +20,7 @@ import mlflow
 import numpy as np
 import pandas as pd
 import xgboost as xgb
+from dotenv import load_dotenv
 from sklearn.compose import ColumnTransformer
 from sklearn.metrics import balanced_accuracy_score, f1_score
 from sklearn.model_selection import StratifiedKFold
@@ -30,6 +30,8 @@ from sklearn.utils.class_weight import compute_sample_weight
 
 from src.common_functions import LABELS
 from src.train.prepare_dataset import TARGET, load_splits
+
+load_dotenv(Path(__file__).resolve().parents[2] / ".env")   # settings in the .env at the repository root
 
 # Fraction of the training rows (the most recent ones) used for validation / early stopping.
 VAL_FRAC = 0.15
@@ -50,19 +52,18 @@ BASELINE_CLASS = 0          # on_time
 EXPERIMENT_NAME = "flight-delay"
 MODEL_NAME = "flight-delay-classifier"
 
-# Local MLflow store, used when MLFLOW_TRACKING_URI is not set
-LOCAL_MLFLOW_DIR = Path(__file__).resolve().parents[1] / "mlflow"   # src/mlflow/
-
 log = logging.getLogger("train")
 
 
-# Used to point MLflow to the server, or to the local store in src/mlflow/ (database + model files)
+# Used to point MLflow to the store in .env: the local one in src/mlflow/ or an MLflow server
 def setup_mlflow() -> None:
-    if not os.getenv("MLFLOW_TRACKING_URI"):
-        LOCAL_MLFLOW_DIR.mkdir(exist_ok=True)
-        mlflow.set_tracking_uri(f"sqlite:///{LOCAL_MLFLOW_DIR / 'mlflow.db'}")
-        if mlflow.get_experiment_by_name(EXPERIMENT_NAME) is None:
-            mlflow.create_experiment(EXPERIMENT_NAME, artifact_location=(LOCAL_MLFLOW_DIR / "mlruns").as_uri())
+    artifacts = os.getenv("MLFLOW_ARTIFACT_LOCATION")   # empty = the MLflow server decides
+    if artifacts:   # local store: create its folder (database + model files)
+        Path(artifacts).mkdir(parents=True, exist_ok=True)
+    mlflow.set_tracking_uri(os.environ["MLFLOW_TRACKING_URI"])
+    if mlflow.get_experiment_by_name(EXPERIMENT_NAME) is None:
+        location = Path(artifacts).resolve().as_uri() if artifacts else None
+        mlflow.create_experiment(EXPERIMENT_NAME, artifact_location=location)
     mlflow.set_experiment(EXPERIMENT_NAME)
 
 # Used to evaluate the model on one split (validation or test), plus the baseline of always predicting on_time

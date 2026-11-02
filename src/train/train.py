@@ -1,15 +1,3 @@
-"""Train the flight delay classifier and register it in MLflow.
-
-Steps: read the splits with the features ready (prepare_dataset.py), fit target encoding +
-XGBoost (early stopping on validation), log the parameters and the validation / test metrics
-in MLflow and, if it beats the "always on_time" baseline on test, register the model.
-
-Usage (from the repository root):
-    python -m src.train.train --train data/processed/train_clean.parquet --test data/processed/test.parquet
-
-Settings (.env): MLFLOW_TRACKING_URI and MLFLOW_ARTIFACT_LOCATION.
-"""
-
 import argparse
 import logging
 import os

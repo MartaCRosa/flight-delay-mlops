@@ -1,16 +1,3 @@
-"""Inference API: POST /classify returns the delay severity of a batch of flights.
-
-The request uses the same field names as our training data (the BTS PREZIP names, e.g. Origin, CRSDepTime)
-and goes through the same build_features as training. The features come from the model signature, not from
-a fixed list.
-The answer is the list of classifications, or 422 if the request can't be classified.
-
-Usage (from the repository root):
-    uvicorn src.serve.app:app
-
-Settings (.env): MLFLOW_TRACKING_URI and MODEL_URI (the model to serve, registered by train.py).
-"""
-
 import os
 from pathlib import Path
 from typing import Any

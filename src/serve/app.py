@@ -5,15 +5,12 @@ to the names of our training data (PREZIP, e.g. Origin, CRSDepTime) and go throu
 build_features as training. The features come from the model signature, not from a fixed list.
 
 Usage (from the repository root):
-    MLFLOW_TRACKING_URI=sqlite:///src/mlflow/mlflow.db MODEL_URI=models:/flight-delay-classifier/1 \
-        uvicorn src.serve.app:app
+    MLFLOW_TRACKING_URI=sqlite:///src/mlflow/mlflow.db uvicorn src.serve.app:app
 
 Environment variables:
     MLFLOW_TRACKING_URI     MLflow server (or local store) where the model is registered
-    MODEL_URI               model to serve, e.g. models:/flight-delay-classifier/1
 """
 
-import os
 from typing import Any
 
 import mlflow
@@ -36,7 +33,8 @@ BTS_NAMES = {
     "CRS_ELAPSED_TIME": "CRSElapsedTime", "DISTANCE": "Distance",
 }
 
-MODEL_URI = os.environ["MODEL_URI"]
+# Model to serve: a version registered in MLflow by train.py
+MODEL_URI = "models:/flight-delay-classifier/1"
 model = mlflow.sklearn.load_model(MODEL_URI)
 FEATURES = mlflow.models.get_model_info(MODEL_URI).signature.inputs.input_names()
 # request fields the model needs: the raw column of each feature, with its BTS name
@@ -50,6 +48,10 @@ class ClassifyRequest(BaseModel):
     instances: list[dict[str, Any]] = Field(min_length=1)
 
 
+
+# -- Endpoints --
+
+# by calling /classify with a list of instances, the user gets a list of classifications (one per instance)
 @app.post("/classify")
 def classify(request: ClassifyRequest) -> dict[str, list[str]]:
     missing = [{"instance": i, "missing": [f for f in REQUIRED if f not in inst]}
@@ -64,7 +66,7 @@ def classify(request: ClassifyRequest) -> dict[str, list[str]]:
         raise HTTPException(422, detail=f"invalid values: {exc}") from exc
     return {"classifications": [LABELS[p] for p in model.predict(X)]}
 
-
+# by calling /health, the user gets a simple status message and the model URI
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "model": MODEL_URI}

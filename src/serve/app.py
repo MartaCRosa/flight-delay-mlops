@@ -32,7 +32,8 @@ class ClassifyRequest(BaseModel):
 @app.post("/classify")
 def classify(request: ClassifyRequest) -> dict[str, list[str]]:
     try:
-        X = build_features(pd.DataFrame(request.instances), FEATURES)
+        # dtype=object keeps each value as sent: a null in one flight would otherwise turn the other IDs into floats (19805 -> "19805.0")
+        X = build_features(pd.DataFrame(request.instances, dtype=object), FEATURES)
     except (KeyError, ValueError, TypeError) as exc:
         raise HTTPException(422, detail=f"invalid request: {exc}") from exc
     return {"classifications": [LABELS[p] for p in model.predict(X)]}

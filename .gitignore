@@ -1,8 +1,10 @@
 /data/raw
 /data/processed
 .vscode/
+.claude/
 /Documentation/
 .Ds_Store
+/src/mlflow/
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

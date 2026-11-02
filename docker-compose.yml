@@ -1,0 +1,56 @@
+# The two VMs on one machine: the MLflow server, the training job and the API.
+# Settings come from .env; only what differs inside Docker is overridden below.
+# On the VMs each one starts only its own services (MLflow VM: mlflow + train, deployment VM: api).
+#
+# Order (the API needs a registered model to start):
+#   docker compose up -d mlflow       # MLflow server, UI at http://localhost:5001
+#   docker compose run --rm train     # train and register a model, then exit
+#   docker compose up -d api          # API at http://localhost:8000
+
+services:
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v3.17.2   # official image, same version as requirements.txt
+    command: >
+      mlflow server --host 0.0.0.0 --port 5000
+      --backend-store-uri sqlite:////mlflow/mlflow.db --artifacts-destination /mlflow/artifacts
+    environment:
+      MLFLOW_SERVER_ALLOWED_HOSTS: "mlflow*,localhost*,127.0.0.1*"   # host names it answers to; on a VM, add its name
+    ports:
+      - "5001:5000"   # 5000 is taken by AirPlay on macOS
+    volumes:
+      - mlflow-data:/mlflow   # database + model files, kept when the container is recreated
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
+      interval: 5s
+      retries: 12
+
+  train:
+    build:
+      context: .
+      dockerfile: docker/train.Dockerfile
+    profiles: ["train"]   # not started by "docker compose up": it runs once with "docker compose run"
+    env_file: .env
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      MLFLOW_ARTIFACT_LOCATION: ""   # the server keeps the model files
+    volumes:
+      - ./data/processed:/app/data/processed:ro   # TRAIN_DATA and TEST_DATA (.env) point here
+    depends_on:
+      mlflow:
+        condition: service_healthy
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    env_file: .env   # MODEL_URI
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+    ports:
+      - "8000:8000"
+    depends_on:
+      mlflow:
+        condition: service_healthy
+
+volumes:
+  mlflow-data:

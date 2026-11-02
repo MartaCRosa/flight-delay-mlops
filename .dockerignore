@@ -1,0 +1,9 @@
+# Keep the image small: only requirements.txt and src/ are copied, and none of these
+.git
+.venv
+.env
+data/
+notebooks/
+Documentation/
+src/mlflow/
+**/__pycache__

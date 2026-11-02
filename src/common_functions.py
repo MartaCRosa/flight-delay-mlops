@@ -1,4 +1,4 @@
-"""Build the model input from the raw BTS columns, in one place for training and serving.
+"""Build the model input from the raw BTS (Bureau of Transportation Statistics) columns, in one place for training and serving.
 
 The model is not fed the raw columns as they come: the scheduled times (HHMM) become
 minutes since midnight and the nominal IDs (airline, airports, markets, WAC) become text.
@@ -21,6 +21,21 @@ CATEGORICAL = {
     "DOT_ID_Reporting_Airline", "Tail_Number", "Flight_Number_Reporting_Airline",
     "Origin", "OriginCityMarketID", "OriginWac",
     "Dest", "DestCityMarketID", "DestWac",
+}
+
+# Names of the target classes: the model predicts 0/1/2 (XGBoost needs numeric classes), the API answers with names.
+LABELS = {0: "on_time", 1: "moderate_delay", 2: "severe_delay"}
+
+# BTS field names in a /classify request -> names in our training data, for every pre-departure column we download
+# (FL_DATE is left out: it is not used as a feature)
+BTS_NAMES = {
+    "YEAR": "Year", "QUARTER": "Quarter", "MONTH": "Month", "DAY_OF_MONTH": "DayofMonth", "DAY_OF_WEEK": "DayOfWeek",
+    "OP_CARRIER_AIRLINE_ID": "DOT_ID_Reporting_Airline", "TAIL_NUM": "Tail_Number",
+    "OP_CARRIER_FL_NUM": "Flight_Number_Reporting_Airline",
+    "ORIGIN": "Origin", "ORIGIN_CITY_MARKET_ID": "OriginCityMarketID", "ORIGIN_WAC": "OriginWac",
+    "DEST": "Dest", "DEST_CITY_MARKET_ID": "DestCityMarketID", "DEST_WAC": "DestWac",
+    "CRS_DEP_TIME": "CRSDepTime", "CRS_ARR_TIME": "CRSArrTime",
+    "CRS_ELAPSED_TIME": "CRSElapsedTime", "DISTANCE": "Distance",
 }
 
 

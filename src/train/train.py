@@ -28,7 +28,8 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import TargetEncoder
 from sklearn.utils.class_weight import compute_sample_weight
 
-from src.train.prepare_dataset import LABELS, TARGET, load_splits
+from src.common_functions import LABELS
+from src.train.prepare_dataset import TARGET, load_splits
 
 # Fraction of the training rows (the most recent ones) used for validation / early stopping.
 VAL_FRAC = 0.15

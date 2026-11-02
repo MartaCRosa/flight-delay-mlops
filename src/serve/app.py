@@ -18,27 +18,19 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
-from src.common_functions import DERIVED, build_features
-from src.train.prepare_dataset import LABELS
-
-# BTS field names in the request -> names in our training data, for every pre-departure column we download
-# (FL_DATE is left out: it is not used as a feature)
-BTS_NAMES = {
-    "YEAR": "Year", "QUARTER": "Quarter", "MONTH": "Month", "DAY_OF_MONTH": "DayofMonth", "DAY_OF_WEEK": "DayOfWeek",
-    "OP_CARRIER_AIRLINE_ID": "DOT_ID_Reporting_Airline", "TAIL_NUM": "Tail_Number",
-    "OP_CARRIER_FL_NUM": "Flight_Number_Reporting_Airline",
-    "ORIGIN": "Origin", "ORIGIN_CITY_MARKET_ID": "OriginCityMarketID", "ORIGIN_WAC": "OriginWac",
-    "DEST": "Dest", "DEST_CITY_MARKET_ID": "DestCityMarketID", "DEST_WAC": "DestWac",
-    "CRS_DEP_TIME": "CRSDepTime", "CRS_ARR_TIME": "CRSArrTime",
-    "CRS_ELAPSED_TIME": "CRSElapsedTime", "DISTANCE": "Distance",
-}
+from src.common_functions import BTS_NAMES, DERIVED, LABELS, build_features
 
 # Model to serve: a version registered in MLflow by train.py
 MODEL_URI = "models:/flight-delay-classifier/1"
 model = mlflow.sklearn.load_model(MODEL_URI)
+
+# The model signature lists the features it expects, which are the derived columns of our training data.
 FEATURES = mlflow.models.get_model_info(MODEL_URI).signature.inputs.input_names()
+
 # request fields the model needs: the raw column of each feature, with its BTS name
 raw_columns = {DERIVED.get(f, f) for f in FEATURES}
+
+# fields required in the request
 REQUIRED = sorted(bts for bts, ours in BTS_NAMES.items() if ours in raw_columns)
 
 app = FastAPI(title="Flight delay classifier")

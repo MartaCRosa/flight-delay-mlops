@@ -1,4 +1,3 @@
-from collections.abc import Iterable
 from typing import ClassVar
 
 import pandas as pd
@@ -32,17 +31,11 @@ class NameConverter:
         "CRS_DEP_TIME": "CRSDepTime", "CRS_ARR_TIME": "CRSArrTime",
         "CRS_ELAPSED_TIME": "CRSElapsedTime", "DISTANCE": "Distance",
     }
-    PREZIP_TO_DL: ClassVar[dict[str, str]] = {prezip: dl for dl, prezip in DL_TO_PREZIP.items()}
 
     @classmethod
     def to_prezip(cls, records: list[dict]) -> pd.DataFrame:
         """In: request records with the DL_SelectFields names -> DataFrame with the PREZIP columns."""
         return pd.DataFrame(records).rename(columns=cls.DL_TO_PREZIP)
-
-    @classmethod
-    def to_dl(cls, columns: Iterable[str]) -> set[str]:
-        """Out: PREZIP column names -> their DL_SelectFields names."""
-        return {cls.PREZIP_TO_DL[c] for c in columns}
 
 
 # Used to convert the HHMM scheduled times to minutes since midnight.

@@ -20,8 +20,7 @@ CATEGORICAL = {
 LABELS = {0: "on_time", 1: "moderate_delay", 2: "severe_delay"}
 
 
-# Used by the API, the only place that knows both namings: the requests come with the DL_SelectFields names,
-# everything inside the system (training data, build_features, the model) uses the PREZIP names.
+# Used by the API, the only place that knows both namings: the requests come with the DL_SelectFields names, everything inside the system (training data, build_features, the model) uses the PREZIP names.
 class NameConverter:
     # DL_SelectFields -> PREZIP, for every pre-departure column we download (FL_DATE is not a feature)
     DL_TO_PREZIP: ClassVar[dict[str, str]] = {

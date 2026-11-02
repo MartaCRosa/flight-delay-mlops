@@ -11,8 +11,7 @@ import pandas as pd
 
 from src.common_functions import build_features
 
-TARGET = "DelaySeverity"
-LABELS = {0: "on_time", 1: "moderate_delay", 2: "severe_delay"}   # the target stays 0/1/2: XGBoost needs numeric classes
+TARGET = "DelaySeverity"   # stays 0/1/2; the class names are in LABELS (src/common_functions.py)
 
 
 def load_splits(val_frac: float, train_path: Path, test_path: Path) -> dict[str, pd.DataFrame]:

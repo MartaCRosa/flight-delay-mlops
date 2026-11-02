@@ -1,4 +1,3 @@
-import argparse
 import logging
 import os
 import sys
@@ -81,11 +80,9 @@ def load_splits(train_path: Path, test_path: Path) -> dict[str, pd.DataFrame]:
     return {"train": train_df.iloc[:cut], "val": train_df.iloc[cut:], "test": test_df}
 
 # Used to train the model, evaluate it and log it in MLflow
-def train(train_path: Path, test_path: Path, sample: int | None = None) -> int:
+def train(train_path: Path, test_path: Path) -> int:
     # 1-2. Read the train and test parquets; the last VAL_FRAC of train is the validation set
     splits = load_splits(train_path, test_path)
-    if sample and len(splits["train"]) > sample:
-        splits["train"] = splits["train"].sample(n=sample, random_state=RANDOM_STATE)
 
     # 3. Features are every column except the target, already built by load_splits:
     # nominal columns come as text, the rest as float
@@ -161,15 +158,10 @@ def train(train_path: Path, test_path: Path, sample: int | None = None) -> int:
     return 0
 
 
-def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--train", type=Path, required=True, help="train parquet: the features + DelaySeverity")
-    p.add_argument("--test", type=Path, required=True, help="test parquet, with the raw columns")
-    p.add_argument("--sample", type=int, help="train on N random training rows (quick tests)")
-    args = p.parse_args(argv)
-
+# Used to run the training with the two datasets in .env (TRAIN_DATA, TEST_DATA)
+def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    return train(args.train, args.test, args.sample)
+    return train(Path(os.environ["TRAIN_DATA"]), Path(os.environ["TEST_DATA"]))
 
 
 if __name__ == "__main__":

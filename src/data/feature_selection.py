@@ -4,7 +4,7 @@ Same steps as notebooks/02_feature_selection.ipynb (without the plots / redundan
 Writes to data/processed/:
     train_clean.parquet             CLEAN_COLS + DelaySeverity
     train_selected.parquet          SELECTED_COLS + DelaySeverity (after removing redundant features)
-The test set is not used here: prepare_dataset.py builds its features when training.
+The test set is not used here: train.py builds its features when training.
 
 Usage (from the repository root):
     python -m src.data.feature_selection

@@ -16,8 +16,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import TargetEncoder
 from sklearn.utils.class_weight import compute_sample_weight
 
-from src.common_functions import LABELS
-from src.train.prepare_dataset import TARGET, load_splits
+from src.common_functions import LABELS, build_features
 
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")   # settings in the .env at the repository root
 
@@ -34,6 +33,7 @@ CLASS_WEIGHT = "balanced"   # XGBoost has no class_weight: applied as per-row sa
 EARLY_STOPPING_ROUNDS = 30
 RANDOM_STATE = 42
 
+TARGET = "DelaySeverity"    # stays 0/1/2; the class names are in LABELS (src/common_functions.py)
 CLASSES = list(LABELS)      # 0, 1, 2
 BASELINE_CLASS = 0          # on_time
 
@@ -66,10 +66,24 @@ def evaluate(y_true: pd.Series, y_pred: np.ndarray) -> dict[str, float]:
         "baseline_f1_macro": f1_score(y_true, baseline, labels=CLASSES, average="macro"),
     }
 
+# Used to read the train and test parquets, build their features and split train / validation / test
+def load_splits(train_path: Path, test_path: Path) -> dict[str, pd.DataFrame]:
+    """Return {"train", "val", "test"}, all with the built features + the target; the last VAL_FRAC of train is "val"."""
+    train_df = pd.read_parquet(train_path)   # the features + DelaySeverity, rows in time order
+    test_df = pd.read_parquet(test_path)     # the most recent months, with the raw columns
+
+    # every column of the train parquet except the target is a feature; the test gets the same ones
+    features = [c for c in train_df.columns if c != TARGET]
+    train_df = build_features(train_df, features).assign(**{TARGET: train_df[TARGET]})
+    test_df = build_features(test_df, features).assign(**{TARGET: test_df[TARGET]})
+
+    cut = int(len(train_df) * (1 - VAL_FRAC))
+    return {"train": train_df.iloc[:cut], "val": train_df.iloc[cut:], "test": test_df}
+
 # Used to train the model, evaluate it and log it in MLflow
 def train(train_path: Path, test_path: Path, sample: int | None = None) -> int:
     # 1-2. Read the train and test parquets; the last VAL_FRAC of train is the validation set
-    splits = load_splits(VAL_FRAC, train_path, test_path)
+    splits = load_splits(train_path, test_path)
     if sample and len(splits["train"]) > sample:
         splits["train"] = splits["train"].sample(n=sample, random_state=RANDOM_STATE)
 

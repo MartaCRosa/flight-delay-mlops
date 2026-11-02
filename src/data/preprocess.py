@@ -136,7 +136,7 @@ def run(years: list[int], months: list[int], raw_dir: Path, out_dir: Path) -> No
     dist = train[TARGET].map(CLASS_NAMES).value_counts(normalize=True).round(4)
     log.info("Class distribution (train): %s", dist.to_dict())
 
-    # both keep the raw columns: feature_selection.py / prepare_dataset.py build the features
+    # both keep the raw columns: feature_selection.py / train.py build the features
     for name, part in [("train", train), ("test", test)]:
         path = out_dir / f"{name}.parquet"
         part.to_parquet(path, index=False)

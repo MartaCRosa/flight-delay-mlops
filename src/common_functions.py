@@ -1,13 +1,3 @@
-"""Build the model input from the raw BTS columns, in one place for training and serving.
-
-The model is not fed the raw columns as they come: the scheduled times (HHMM) become
-minutes since midnight and the nominal IDs (airline, airports, markets, WAC) become text.
-
-Usage:
-    from src.common_functions import build_features
-    X = build_features(df, ["Month", "CRSDepMinutes", "Origin", "DOT_ID_Reporting_Airline"])
-"""
-
 import pandas as pd
 
 # Derived features and the raw column each one is computed from.
@@ -22,6 +12,9 @@ CATEGORICAL = {
     "Origin", "OriginCityMarketID", "OriginWac",
     "Dest", "DestCityMarketID", "DestWac",
 }
+
+# Names of the target classes: the model predicts 0/1/2 (XGBoost needs numeric classes), the API answers with names.
+LABELS = {0: "on_time", 1: "moderate_delay", 2: "severe_delay"}
 
 
 # Used to convert the HHMM scheduled times to minutes since midnight.

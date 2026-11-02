@@ -1,16 +1,3 @@
-"""Train the flight delay classifier and register it in MLflow.
-
-Steps: read the splits with the features ready (prepare_dataset.py), fit target encoding +
-XGBoost (early stopping on validation), log the parameters and the validation / test metrics
-in MLflow and, if it beats the "always on_time" baseline on test, register the model.
-
-Usage (from the repository root):
-    python -m src.train.train --train data/processed/train_clean.parquet --test data/processed/test.parquet
-
-Environment variables:
-    MLFLOW_TRACKING_URI     MLflow server; unset = local store in src/mlflow/ (mlflow.db + mlruns/)
-"""
-
 import argparse
 import logging
 import os
@@ -21,6 +8,7 @@ import mlflow
 import numpy as np
 import pandas as pd
 import xgboost as xgb
+from dotenv import load_dotenv
 from sklearn.compose import ColumnTransformer
 from sklearn.metrics import balanced_accuracy_score, f1_score
 from sklearn.model_selection import StratifiedKFold
@@ -28,7 +16,9 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import TargetEncoder
 from sklearn.utils.class_weight import compute_sample_weight
 
-from src.train.prepare_dataset import LABELS, TARGET, load_splits
+from src.common_functions import LABELS, build_features
+
+load_dotenv(Path(__file__).resolve().parents[2] / ".env")   # settings in the .env at the repository root
 
 # Fraction of the training rows (the most recent ones) used for validation / early stopping.
 VAL_FRAC = 0.15
@@ -43,25 +33,25 @@ CLASS_WEIGHT = "balanced"   # XGBoost has no class_weight: applied as per-row sa
 EARLY_STOPPING_ROUNDS = 30
 RANDOM_STATE = 42
 
+TARGET = "DelaySeverity"    # stays 0/1/2; the class names are in LABELS (src/common_functions.py)
 CLASSES = list(LABELS)      # 0, 1, 2
 BASELINE_CLASS = 0          # on_time
 
 EXPERIMENT_NAME = "flight-delay"
 MODEL_NAME = "flight-delay-classifier"
 
-# Local MLflow store, used when MLFLOW_TRACKING_URI is not set
-LOCAL_MLFLOW_DIR = Path(__file__).resolve().parents[1] / "mlflow"   # src/mlflow/
-
 log = logging.getLogger("train")
 
 
-# Used to point MLflow to the server, or to the local store in src/mlflow/ (database + model files)
+# Used to point MLflow to the store in .env: the local one in src/mlflow/ or an MLflow server
 def setup_mlflow() -> None:
-    if not os.getenv("MLFLOW_TRACKING_URI"):
-        LOCAL_MLFLOW_DIR.mkdir(exist_ok=True)
-        mlflow.set_tracking_uri(f"sqlite:///{LOCAL_MLFLOW_DIR / 'mlflow.db'}")
-        if mlflow.get_experiment_by_name(EXPERIMENT_NAME) is None:
-            mlflow.create_experiment(EXPERIMENT_NAME, artifact_location=(LOCAL_MLFLOW_DIR / "mlruns").as_uri())
+    artifacts = os.getenv("MLFLOW_ARTIFACT_LOCATION")   # empty = the MLflow server decides
+    if artifacts:   # local store: create its folder (database + model files)
+        Path(artifacts).mkdir(parents=True, exist_ok=True)
+    mlflow.set_tracking_uri(os.environ["MLFLOW_TRACKING_URI"])
+    if mlflow.get_experiment_by_name(EXPERIMENT_NAME) is None:
+        location = Path(artifacts).resolve().as_uri() if artifacts else None
+        mlflow.create_experiment(EXPERIMENT_NAME, artifact_location=location)
     mlflow.set_experiment(EXPERIMENT_NAME)
 
 # Used to evaluate the model on one split (validation or test), plus the baseline of always predicting on_time
@@ -76,10 +66,24 @@ def evaluate(y_true: pd.Series, y_pred: np.ndarray) -> dict[str, float]:
         "baseline_f1_macro": f1_score(y_true, baseline, labels=CLASSES, average="macro"),
     }
 
+# Used to read the train and test parquets, build their features and split train / validation / test
+def load_splits(train_path: Path, test_path: Path) -> dict[str, pd.DataFrame]:
+    """Return {"train", "val", "test"}, all with the built features + the target; the last VAL_FRAC of train is "val"."""
+    train_df = pd.read_parquet(train_path)   # the features + DelaySeverity, rows in time order
+    test_df = pd.read_parquet(test_path)     # the most recent months, with the raw columns
+
+    # every column of the train parquet except the target is a feature; the test gets the same ones
+    features = [c for c in train_df.columns if c != TARGET]
+    train_df = build_features(train_df, features).assign(**{TARGET: train_df[TARGET]})
+    test_df = build_features(test_df, features).assign(**{TARGET: test_df[TARGET]})
+
+    cut = int(len(train_df) * (1 - VAL_FRAC))
+    return {"train": train_df.iloc[:cut], "val": train_df.iloc[cut:], "test": test_df}
+
 # Used to train the model, evaluate it and log it in MLflow
 def train(train_path: Path, test_path: Path, sample: int | None = None) -> int:
     # 1-2. Read the train and test parquets; the last VAL_FRAC of train is the validation set
-    splits = load_splits(VAL_FRAC, train_path, test_path)
+    splits = load_splits(train_path, test_path)
     if sample and len(splits["train"]) > sample:
         splits["train"] = splits["train"].sample(n=sample, random_state=RANDOM_STATE)
 

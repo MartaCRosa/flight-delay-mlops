@@ -1,5 +1,3 @@
-from typing import ClassVar
-
 import pandas as pd
 
 # Derived features and the raw column each one is computed from.
@@ -17,25 +15,6 @@ CATEGORICAL = {
 
 # Names of the target classes: the model predicts 0/1/2 (XGBoost needs numeric classes), the API answers with names.
 LABELS = {0: "on_time", 1: "moderate_delay", 2: "severe_delay"}
-
-
-# Used by the API, the only place that knows both namings: the requests come with the DL_SelectFields names, everything inside the system (training data, build_features, the model) uses the PREZIP names.
-class NameConverter:
-    # DL_SelectFields -> PREZIP, for every pre-departure column we download (FL_DATE is not a feature)
-    DL_TO_PREZIP: ClassVar[dict[str, str]] = {
-        "YEAR": "Year", "QUARTER": "Quarter", "MONTH": "Month", "DAY_OF_MONTH": "DayofMonth", "DAY_OF_WEEK": "DayOfWeek",
-        "OP_CARRIER_AIRLINE_ID": "DOT_ID_Reporting_Airline", "TAIL_NUM": "Tail_Number",
-        "OP_CARRIER_FL_NUM": "Flight_Number_Reporting_Airline",
-        "ORIGIN": "Origin", "ORIGIN_CITY_MARKET_ID": "OriginCityMarketID", "ORIGIN_WAC": "OriginWac",
-        "DEST": "Dest", "DEST_CITY_MARKET_ID": "DestCityMarketID", "DEST_WAC": "DestWac",
-        "CRS_DEP_TIME": "CRSDepTime", "CRS_ARR_TIME": "CRSArrTime",
-        "CRS_ELAPSED_TIME": "CRSElapsedTime", "DISTANCE": "Distance",
-    }
-
-    @classmethod
-    def to_prezip(cls, records: list[dict]) -> pd.DataFrame:
-        """In: request records with the DL_SelectFields names -> DataFrame with the PREZIP columns."""
-        return pd.DataFrame(records).rename(columns=cls.DL_TO_PREZIP)
 
 
 # Used to convert the HHMM scheduled times to minutes since midnight.

@@ -1,8 +1,8 @@
 """Inference API: POST /classify returns the delay severity of a batch of flights.
 
-The request uses the BTS field names (DL_SelectFields, e.g. ORIGIN, CRS_DEP_TIME). NameConverter
-renames them to the names of our training data (PREZIP, e.g. Origin, CRSDepTime) and they go through
-the same build_features as training. The features come from the model signature, not from a fixed list.
+The request uses the same field names as our training data (the BTS PREZIP names, e.g. Origin, CRSDepTime)
+and goes through the same build_features as training. The features come from the model signature, not from
+a fixed list.
 The answer is the list of classifications, or 422 if the request can't be classified.
 
 Usage (from the repository root):
@@ -16,11 +16,12 @@ from pathlib import Path
 from typing import Any
 
 import mlflow
+import pandas as pd
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
-from src.common_functions import LABELS, NameConverter, build_features
+from src.common_functions import LABELS, build_features
 
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 mlflow.set_tracking_uri(os.environ["MLFLOW_TRACKING_URI"])
@@ -44,7 +45,7 @@ class ClassifyRequest(BaseModel):
 @app.post("/classify")
 def classify(request: ClassifyRequest) -> dict[str, list[str]]:
     try:
-        X = build_features(NameConverter.to_prezip(request.instances), FEATURES)
+        X = build_features(pd.DataFrame(request.instances), FEATURES)
     except (KeyError, ValueError, TypeError) as exc:
         raise HTTPException(422, detail=f"invalid request: {exc}") from exc
     return {"classifications": [LABELS[p] for p in model.predict(X)]}

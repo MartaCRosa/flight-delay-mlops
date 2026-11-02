@@ -1,7 +1,12 @@
-"""Join the monthly raw CSVs and clean them into data/processed/flights_clean.parquet.
+"""Clean the monthly raw CSVs and split them in time into train / test (data/processed/).
 
 Same steps as notebooks/01_preprocessing.ipynb: drop cancelled / diverted flights, drop the
 post-departure columns (scenario A), drop rows with NaN, sort by time and keep ArrDelay as the target.
+Then, as at the start of notebooks/02_feature_selection.ipynb: DelaySeverity target and temporal split.
+
+Writes:
+    flights_clean.parquet           all the clean rows, raw columns + ArrDelay
+    train.parquet, test.parquet     temporal split (~15% most recent months = test), + ym and DelaySeverity
 
 Usage (from the repository root):
     python -m src.data.preprocess
@@ -13,11 +18,12 @@ import logging
 import sys
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_RAW_DIR = REPO_ROOT / "data" / "raw"
-DEFAULT_OUT_PATH = REPO_ROOT / "data" / "processed" / "flights_clean.parquet"
+DEFAULT_OUT_DIR = REPO_ROOT / "data" / "processed"
 
 DEFAULT_YEARS = [2022, 2023]
 
@@ -26,6 +32,14 @@ SCENARIO_B_COLS = ["DepDelay", "TaxiOut"]
 
 # Nominal IDs stored as numbers in the raw CSVs.
 ID_COLS = ["DOT_ID_Reporting_Airline", "OriginCityMarketID", "DestCityMarketID", "OriginWac", "DestWac"]
+
+TEST_FRAC = 0.15
+
+TARGET = "DelaySeverity"
+CLASSES = [0, 1, 2]
+CLASS_NAMES = {0: "On time", 1: "Moderate", 2: "Severe"}
+# ArrDelay (minutes): On time < 15 | Moderate 15 to < 60 | Severe >= 60
+DELAY_BINS = [-np.inf, 15, 60, np.inf]
 
 log = logging.getLogger("preprocess")
 
@@ -67,22 +81,66 @@ def basic_preprocess(df: pd.DataFrame, drop_scenario_b_cols: bool = True) -> tup
     return X.reset_index(drop=True), y.reset_index(drop=True), steps
 
 
-def run(years: list[int], months: list[int], raw_dir: Path, out_path: Path) -> Path:
+# Used to split by whole months: the most recent ~test_frac of the rows go to test (no temporal leakage)
+def temporal_split(df: pd.DataFrame, test_frac: float = TEST_FRAC) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Return (train, test), both with a "ym" column (Year*100 + Month)."""
+    ym_all = df["Year"].astype("int64").to_numpy() * 100 + df["Month"].astype("int64").to_numpy()
+
+    # cut month: the ym value below which ~(1 - test_frac) of the rows are
+    cutoff_ym = int(np.quantile(ym_all, 1 - test_frac, method="lower"))
+
+    # the cut month goes to train or to test, whichever leaves the test closer to test_frac
+    train_mask = ym_all < cutoff_ym
+    frac_test_before = 1 - train_mask.mean()
+    frac_test_after = (ym_all > cutoff_ym).mean()
+    if abs(frac_test_after - test_frac) < abs(frac_test_before - test_frac):
+        train_mask = ym_all <= cutoff_ym
+
+    train = df[train_mask].reset_index(drop=True)
+    test = df[~train_mask].reset_index(drop=True)
+    train["ym"] = ym_all[train_mask]
+    test["ym"] = ym_all[~train_mask]
+    return train, test
+
+
+# Used to turn ArrDelay (minutes) into the 3 severity classes
+def delay_severity(arr_delay: pd.Series) -> pd.Series:
+    return pd.cut(arr_delay, bins=DELAY_BINS, labels=CLASSES, right=False).astype(int)
+
+
+def run(years: list[int], months: list[int], raw_dir: Path, out_dir: Path) -> None:
     df = load_raw(years, months, raw_dir)
     log.info("Raw: %s rows x %d columns", f"{df.shape[0]:,}", df.shape[1])
 
     X, y, steps = basic_preprocess(df)
+    del df
     prev = None
     for step, n in steps.items():
         log.info("%-26s %12s%s", step, f"{n:,}", f"   (-{prev - n:,})" if prev is not None else "")
         prev = n
 
     X[ID_COLS] = X[ID_COLS].astype("category")
+    clean = X.assign(ArrDelay=y)
+    del X, y
 
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    X.assign(ArrDelay=y).to_parquet(out_path, index=False)
-    log.info("Saved %s | %s rows x %d columns", out_path, f"{len(X):,}", X.shape[1] + 1)
-    return out_path
+    out_dir.mkdir(parents=True, exist_ok=True)
+    clean_path = out_dir / "flights_clean.parquet"
+    clean.to_parquet(clean_path, index=False)
+    log.info("Saved %s | %s rows x %d columns", clean_path, f"{len(clean):,}", clean.shape[1])
+
+    train, test = temporal_split(clean)
+    del clean
+    train[TARGET] = delay_severity(train["ArrDelay"])
+    test[TARGET] = delay_severity(test["ArrDelay"])
+
+    dist = train[TARGET].map(CLASS_NAMES).value_counts(normalize=True).round(4)
+    log.info("Class distribution (train): %s", dist.to_dict())
+
+    # both keep the raw columns: feature_selection.py / prepare_dataset.py build the features
+    for name, part in [("train", train), ("test", test)]:
+        path = out_dir / f"{name}.parquet"
+        part.to_parquet(path, index=False)
+        log.info("Saved %s | %s rows | ym %d -> %d", path, f"{len(part):,}", part["ym"].min(), part["ym"].max())
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -90,12 +148,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--years", type=int, nargs="+", default=DEFAULT_YEARS)
     p.add_argument("--months", type=int, nargs="+", default=list(range(1, 13)))
     p.add_argument("--raw-dir", type=Path, default=DEFAULT_RAW_DIR)
-    p.add_argument("--out", type=Path, default=DEFAULT_OUT_PATH)
+    p.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR)
     args = p.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     try:
-        run(args.years, args.months, args.raw_dir, args.out)
+        run(args.years, args.months, args.raw_dir, args.out_dir)
     except FileNotFoundError as exc:
         log.error("Failed: %s", exc)
         return 1

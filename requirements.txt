@@ -9,7 +9,7 @@ narwhals==2.26.0
 numpy==2.4.6
 pandas==3.0.6
 pillow==12.3.0
-pyarrow==26.0.0
+pyarrow==25.0.1
 pytest==9.1.1
 python-dotenv==1.2.4
 PyYAML==6.0.3

@@ -68,8 +68,7 @@ def _fetch_zip(url: str, dest: Path, retries: int = 3, timeout: int = 300) -> No
             with requests.get(url, stream=True, timeout=timeout) as r:
                 r.raise_for_status()
                 with open(dest, "wb") as f:
-                    for block in r.iter_content(chunk_size=1 << 20):
-                        f.write(block)
+                    f.writelines(r.iter_content(chunk_size=1 << 20))   # 1 MB blocks, written as they arrive
             return
         except requests.RequestException as exc:
             log.warning("Tentativa %d/%d falhou: %s", attempt, retries, exc)

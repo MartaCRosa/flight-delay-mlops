@@ -42,7 +42,7 @@ MODEL_NAME = "flight-delay-classifier"
 log = logging.getLogger("train")
 
 
-# Used to point MLflow to the store in .env: the local one in src/mlflow/ or an MLflow server
+# Used to point MLflow to the store in .env: the local one in mlruns/ or an MLflow server
 def setup_mlflow() -> None:
     artifacts = os.getenv("MLFLOW_ARTIFACT_LOCATION")   # empty = the MLflow server decides
     if artifacts:   # local store: create its folder (database + model files)

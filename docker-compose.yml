@@ -1,13 +1,3 @@
-# The two VMs on one machine: the MLflow server, the training job and the API.
-# Settings come from .env; only what differs inside Docker is overridden below.
-# On the VMs each one starts only its own services (MLflow VM: mlflow + data + train, deployment VM: api).
-#
-# Order (the API needs a registered model to start):
-#   docker compose run --rm data      # download the BTS months and build the parquets in data/processed
-#   docker compose up -d mlflow       # MLflow server, UI at http://localhost:5001
-#   docker compose run --rm train     # train and register a model, then exit
-#   docker compose up -d api          # API at http://localhost:8000
-
 services:
   mlflow:
     image: ghcr.io/mlflow/mlflow:v3.17.2   # official image, same version as src/train and src/api/requirements.txt

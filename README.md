@@ -16,7 +16,7 @@ The root `requirements.txt` is for local development: all three images plus the 
 | Command | What it does |
 |---|---|
 | `ssh admin@joaopicado-mlflow.internal.dei.uc.pt` | Log in to VM1 |
-| `rsync -av --exclude /.git --exclude /.venv --exclude /data --exclude /notebooks --exclude /src/mlflow --exclude /.claude --exclude __pycache__ ./ admin@joaopicado-mlflow.internal.dei.uc.pt:~/flight-delay-mlops/` | Copy the code to VM1 (run on your machine, from the repo root) |
+| `rsync -av --exclude /.git --exclude /.venv --exclude /data --exclude /notebooks --exclude /mlruns --exclude /.claude --exclude __pycache__ ./ admin@joaopicado-mlflow.internal.dei.uc.pt:~/flight-delay-mlops/` | Copy the code to VM1 (run on your machine, from the repo root) |
 | `docker compose run --rm --build data` | Download the BTS data and build the parquets in `data/processed` |
 | `docker compose up -d mlflow` | Start MLflow (UI: http://joaopicado-mlflow.internal.dei.uc.pt:5001) |
 | `docker compose run --rm --build train` | Train the model and register it in MLflow |

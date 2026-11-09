@@ -5,5 +5,5 @@
 data/
 notebooks/
 Documentation/
-src/mlflow/
+mlruns/
 **/__pycache__

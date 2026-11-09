@@ -1,8 +1,9 @@
 # The two VMs on one machine: the MLflow server, the training job and the API.
 # Settings come from .env; only what differs inside Docker is overridden below.
-# On the VMs each one starts only its own services (MLflow VM: mlflow + train, deployment VM: api).
+# On the VMs each one starts only its own services (MLflow VM: mlflow + data + train, deployment VM: api).
 #
 # Order (the API needs a registered model to start):
+#   docker compose run --rm data      # download the BTS months and build the parquets in data/processed
 #   docker compose up -d mlflow       # MLflow server, UI at http://localhost:5001
 #   docker compose run --rm train     # train and register a model, then exit
 #   docker compose up -d api          # API at http://localhost:8000
@@ -14,7 +15,8 @@ services:
       mlflow server --host 0.0.0.0 --port 5000
       --backend-store-uri sqlite:////mlflow/mlflow.db --artifacts-destination /mlflow/artifacts
     environment:
-      MLFLOW_SERVER_ALLOWED_HOSTS: "mlflow*,localhost*,127.0.0.1*"   # host names it answers to; on a VM, add its name
+      # host names it answers to: the Docker network, this machine and the MLflow VM (UI and the API on the deployment VM)
+      MLFLOW_SERVER_ALLOWED_HOSTS: "mlflow*,localhost*,127.0.0.1*,joaopicado-mlflow.internal.dei.uc.pt*"
     ports:
       - "5001:5000"   # 5000 is taken by AirPlay on macOS
     volumes:
@@ -23,6 +25,18 @@ services:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
       interval: 5s
       retries: 12
+
+  data:
+    build:
+      context: .
+      dockerfile: docker/train.Dockerfile   # same image as training: it has pandas, requests and pyarrow
+    profiles: ["data"]   # not started by "docker compose up": it runs once with "docker compose run"
+    volumes:
+      - ./data:/app/data   # raw CSVs (data/raw) and parquets (data/processed) stay on the host
+    command: >
+      sh -c "python -m src.data.download &&
+             python -m src.data.preprocess &&
+             python -m src.data.feature_selection"
 
   train:
     build:

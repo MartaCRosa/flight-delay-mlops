@@ -155,6 +155,9 @@ def train(train_path: Path, test_path: Path) -> int:
             ],
         )
         log.info("registered %s version %s", MODEL_NAME, info.registered_model_version)
+
+        # 8. The new version becomes the "staging" candidate; the deploy job promotes it to "production" after its smoke test
+        mlflow.MlflowClient().set_registered_model_alias(MODEL_NAME, "staging", info.registered_model_version)
     return 0
 
 

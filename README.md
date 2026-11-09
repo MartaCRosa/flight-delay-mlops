@@ -1,1 +1,19 @@
 # flight-delay-mlops
+
+Classifies US flight arrival delays (`on_time`, `moderate_delay`, `severe_delay`) and serves them through a `/classify` API.
+VM1 `joaopicado-mlflow.internal.dei.uc.pt` (MLflow, data, training) · VM2 `martarosa-deploy.internal.dei.uc.pt` (API) · DEI VPN required.
+
+| Command | What it does |
+|---|---|
+| `ssh admin@joaopicado-mlflow.internal.dei.uc.pt` | Log in to VM1 |
+| `rsync -av --exclude /.git --exclude /.venv --exclude /data --exclude /notebooks --exclude /src/mlflow --exclude /.claude --exclude __pycache__ ./ admin@joaopicado-mlflow.internal.dei.uc.pt:~/flight-delay-mlops/` | Copy the code to VM1 (run on your machine, from the repo root) |
+| `docker compose run --rm --build data` | Download the BTS data and build the parquets in `data/processed` |
+| `docker compose up -d mlflow` | Start MLflow (UI: http://joaopicado-mlflow.internal.dei.uc.pt:5001) |
+| `docker compose run --rm --build train` | Train the model and register it in MLflow |
+| `docker compose up -d --build api` | Start the API (http://localhost:8000) |
+| `docker ps` | List running containers |
+| `docker logs -f <container>` | Follow a container's log |
+| `docker compose logs -f mlflow` | Follow the MLflow log |
+| `docker stats` | CPU and memory per container |
+| `ls -lh data/raw data/processed` | Data files produced so far |
+| `free -h; df -h /` | VM memory and disk |

@@ -11,6 +11,7 @@
 services:
   mlflow:
     image: ghcr.io/mlflow/mlflow:v3.17.2   # official image, same version as requirements.txt
+    container_name: flight-delay-mlflow
     command: >
       mlflow server --host 0.0.0.0 --port 5000
       --backend-store-uri sqlite:////mlflow/mlflow.db --artifacts-destination /mlflow/artifacts
@@ -30,6 +31,7 @@ services:
     build:
       context: .
       dockerfile: docker/train.Dockerfile   # same image as training: it has pandas, requests and pyarrow
+    image: flight-delay-data
     profiles: ["data"]   # not started by "docker compose up": it runs once with "docker compose run"
     volumes:
       - ./data:/app/data   # raw CSVs (data/raw) and parquets (data/processed) stay on the host
@@ -42,6 +44,7 @@ services:
     build:
       context: .
       dockerfile: docker/train.Dockerfile
+    image: flight-delay-train
     profiles: ["train"]   # not started by "docker compose up": it runs once with "docker compose run"
     env_file: .env
     environment:
@@ -57,6 +60,8 @@ services:
     build:
       context: .
       dockerfile: docker/api.Dockerfile
+    image: flight-delay-api
+    container_name: flight-delay-api
     env_file: .env   # MODEL_URI
     environment:
       MLFLOW_TRACKING_URI: http://mlflow:5000

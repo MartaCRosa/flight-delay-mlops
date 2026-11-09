@@ -1,0 +1,11 @@
+# Training image (src/train/Dockerfile)
+# The model libraries (numpy, pandas, scikit-learn, scipy, xgboost) have the same versions as in src/api/requirements.txt,
+# so the API loads the model with the libraries it was trained with.
+mlflow==3.17.2
+numpy==2.4.6
+pandas==3.0.6
+pyarrow==25.0.1
+python-dotenv==1.2.4
+scikit-learn==1.9.1
+scipy==1.17.1
+xgboost==3.4.1

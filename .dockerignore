@@ -1,4 +1,4 @@
-# Keep the image small: only requirements.txt and src/ are copied, and none of these
+# Never sent to Docker when building. Each image copies only its own src/<image>/ folder and src/common_functions.py.
 .git
 .venv
 .env

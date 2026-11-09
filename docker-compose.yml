@@ -10,7 +10,7 @@
 
 services:
   mlflow:
-    image: ghcr.io/mlflow/mlflow:v3.17.2   # official image, same version as requirements.txt
+    image: ghcr.io/mlflow/mlflow:v3.17.2   # official image, same version as src/train and src/api/requirements.txt
     container_name: flight-delay-mlflow
     command: >
       mlflow server --host 0.0.0.0 --port 5000
@@ -30,20 +30,16 @@ services:
   data:
     build:
       context: .
-      dockerfile: docker/train.Dockerfile   # same image as training: it has pandas, requests and pyarrow
+      dockerfile: src/data/Dockerfile   # download -> preprocess -> feature_selection (the image's CMD)
     image: flight-delay-data
     profiles: ["data"]   # not started by "docker compose up": it runs once with "docker compose run"
     volumes:
       - ./data:/app/data   # raw CSVs (data/raw) and parquets (data/processed) stay on the host
-    command: >
-      sh -c "python -m src.data.download &&
-             python -m src.data.preprocess &&
-             python -m src.data.feature_selection"
 
   train:
     build:
       context: .
-      dockerfile: docker/train.Dockerfile
+      dockerfile: src/train/Dockerfile
     image: flight-delay-train
     profiles: ["train"]   # not started by "docker compose up": it runs once with "docker compose run"
     env_file: .env
@@ -59,7 +55,7 @@ services:
   api:
     build:
       context: .
-      dockerfile: docker/api.Dockerfile
+      dockerfile: src/api/Dockerfile
     image: flight-delay-api
     container_name: flight-delay-api
     env_file: .env   # MODEL_URI

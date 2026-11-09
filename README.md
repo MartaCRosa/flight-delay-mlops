@@ -3,6 +3,16 @@
 Classifies US flight arrival delays (`on_time`, `moderate_delay`, `severe_delay`) and serves them through a `/classify` API.
 VM1 `joaopicado-mlflow.internal.dei.uc.pt` (MLflow, data, training) · VM2 `martarosa-deploy.internal.dei.uc.pt` (API) · DEI VPN required.
 
+Each folder in `src/` is one Docker image, with its own `Dockerfile` and `requirements.txt` (built from the repository root).
+The root `requirements.txt` is for local development: all three images plus the notebooks and dev tools.
+
+| Folder | Image | What it does |
+|---|---|---|
+| `src/data/` | `data` | Downloads the BTS months and builds the parquets in `data/processed` |
+| `src/train/` | `train` | Trains the model and registers it in MLflow |
+| `src/api/` | `api` | The `/classify` API, which loads the model from MLflow |
+| `src/common_functions.py` | all three | Feature derivations shared by training and the API |
+
 | Command | What it does |
 |---|---|
 | `ssh admin@joaopicado-mlflow.internal.dei.uc.pt` | Log in to VM1 |

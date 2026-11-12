@@ -95,9 +95,8 @@ def train(train_path: Path, test_path: Path) -> int:
     # 4. Encoding + XGBoost. Early stopping needs the encoded validation set, so both are fitted separately and then joined in one Pipeline.
     encoder = ColumnTransformer([
         ("numeric", "passthrough", numeric),
-        ("categorical", TargetEncoder(target_type="multiclass",
-                                      cv=StratifiedKFold(n_splits=5, shuffle=True, random_state=RANDOM_STATE)),
-         categorical),
+        ("categorical", TargetEncoder(target_type="multiclass", cv=StratifiedKFold(n_splits=5, shuffle=True, random_state=RANDOM_STATE)),
+            categorical),
     ])
     model = xgb.XGBClassifier(
         n_estimators=N_ESTIMATORS, learning_rate=LEARNING_RATE, max_depth=MAX_DEPTH,
@@ -137,8 +136,7 @@ def train(train_path: Path, test_path: Path) -> int:
         # 7. Register the model only if it beats the baseline on the test months
         test_metrics = metrics["test"]
         if test_metrics["f1_macro"] <= test_metrics["baseline_f1_macro"]:
-            log.error("F1 macro %.4f does not beat the baseline %.4f: model not registered",
-                      test_metrics["f1_macro"], test_metrics["baseline_f1_macro"])
+            log.error("F1 macro %.4f does not beat the baseline %.4f: model not registered", test_metrics["f1_macro"], test_metrics["baseline_f1_macro"])
             return 1
 
         info = mlflow.sklearn.log_model(

@@ -15,11 +15,11 @@ from src.common_functions import LABELS
 # Two flights from the test months, with the raw fields the model needs (PREZIP names, as in the evaluation requests)
 INSTANCES = [
     {"DayofMonth": 1, "Month": 10, "Quarter": 4, "DayOfWeek": 7, "CRSDepTime": 5, "CRSArrTime": 538,
-     "Origin": "DEN", "Dest": "PHL", "DOT_ID_Reporting_Airline": 19805, "Distance": 1558.0, "CRSElapsedTime": 213.0,
-     "OriginWac": 82, "DestWac": 23, "OriginCityMarketID": 30325, "DestCityMarketID": 34100},
+        "Origin": "DEN", "Dest": "PHL", "DOT_ID_Reporting_Airline": 19805, "Distance": 1558.0, "CRSElapsedTime": 213.0,
+        "OriginWac": 82, "DestWac": 23, "OriginCityMarketID": 30325, "DestCityMarketID": 34100},
     {"DayofMonth": 1, "Month": 10, "Quarter": 4, "DayOfWeek": 7, "CRSDepTime": 30, "CRSArrTime": 543,
-     "Origin": "SEA", "Dest": "MSP", "DOT_ID_Reporting_Airline": 19790, "Distance": 1399.0, "CRSElapsedTime": 193.0,
-     "OriginWac": 93, "DestWac": 63, "OriginCityMarketID": 30559, "DestCityMarketID": 31650},
+        "Origin": "SEA", "Dest": "MSP", "DOT_ID_Reporting_Airline": 19790, "Distance": 1399.0, "CRSElapsedTime": 193.0,
+        "OriginWac": 93, "DestWac": 63, "OriginCityMarketID": 30559, "DestCityMarketID": 31650},
 ]
 STARTUP_TIMEOUT = 300   # seconds: the API only answers after loading the model from MLflow
 
@@ -40,7 +40,7 @@ def wait_until_up(base: str) -> dict:
 # Used to send one request to /classify; returns the HTTP status and the JSON body (None on an error status)
 def classify(base: str, body: dict) -> tuple[int, dict | None]:
     request = urllib.request.Request(f"{base}/classify", data=json.dumps(body).encode(),
-                                     headers={"Content-Type": "application/json"})
+                                        headers={"Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(request, timeout=60) as r:
             return r.status, json.load(r)

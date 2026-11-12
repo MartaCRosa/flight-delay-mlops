@@ -8,7 +8,7 @@ The root `requirements.txt` is for local development: all three images plus the 
 
 | Folder | Image | What it does |
 |---|---|---|
-| `src/data/` | `data` | Downloads the BTS months and builds the parquets in `data/processed` |
+| `src/data/` | `data` | Downloads the BTS months and builds the parquets in `datasets/processed` |
 | `src/train/` | `train` | Trains the model and registers it in MLflow |
 | `src/api/` | `api` | The `/classify` API, which loads the model from MLflow |
 | `src/common_functions.py` | all three | Feature derivations shared by training and the API |
@@ -16,8 +16,8 @@ The root `requirements.txt` is for local development: all three images plus the 
 | Command | What it does |
 |---|---|
 | `ssh admin@joaopicado-mlflow.internal.dei.uc.pt` | Log in to VM1 |
-| `rsync -av --exclude /.git --exclude /.venv --exclude /data --exclude /notebooks --exclude /mlruns --exclude /.claude --exclude __pycache__ ./ admin@joaopicado-mlflow.internal.dei.uc.pt:~/flight-delay-mlops/` | Copy the code to VM1 (run on your machine, from the repo root) |
-| `docker compose run --rm --build data` | Download the BTS data and build the parquets in `data/processed` |
+| `rsync -av --exclude /.git --exclude /.venv --exclude /datasets --exclude /notebooks --exclude /mlruns --exclude /.claude --exclude __pycache__ ./ admin@joaopicado-mlflow.internal.dei.uc.pt:~/flight-delay-mlops/` | Copy the code to VM1 (run on your machine, from the repo root) |
+| `docker compose run --rm --build data` | Download the BTS data and build the parquets in `datasets/processed` |
 | `docker compose up -d mlflow` | Start MLflow (UI: http://joaopicado-mlflow.internal.dei.uc.pt:5001) |
 | `docker compose run --rm --build train` | Train the model and register it in MLflow |
 | `docker compose up -d --build api` | Start the API (http://localhost:8000) |
@@ -25,5 +25,5 @@ The root `requirements.txt` is for local development: all three images plus the 
 | `docker logs -f <container>` | Follow a container's log |
 | `docker compose logs -f mlflow` | Follow the MLflow log |
 | `docker stats` | CPU and memory per container |
-| `ls -lh data/raw data/processed` | Data files produced so far |
+| `ls -lh datasets/raw datasets/processed` | Data files produced so far |
 | `free -h; df -h /` | VM memory and disk |

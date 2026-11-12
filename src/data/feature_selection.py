@@ -1,7 +1,7 @@
-"""Feature-selected training sets, built from data/processed/train.parquet (output of preprocess.py).
+"""Feature-selected training sets, built from datasets/processed/train.parquet (output of preprocess.py).
 
 Same steps as notebooks/02_feature_selection.ipynb (without the plots / redundancy analysis).
-Writes to data/processed/:
+Writes to datasets/processed/:
     train_clean.parquet             CLEAN_COLS + DelaySeverity
     train_selected.parquet          SELECTED_COLS + DelaySeverity (after removing redundant features)
 The test set is not used here: train.py builds its features when training.
@@ -20,8 +20,8 @@ import pandas as pd
 from src.common_functions import build_features
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_IN_PATH = REPO_ROOT / "data" / "processed" / "train.parquet"
-DEFAULT_OUT_DIR = REPO_ROOT / "data" / "processed"
+DEFAULT_IN_PATH = REPO_ROOT / "datasets" / "processed" / "train.parquet"
+DEFAULT_OUT_DIR = REPO_ROOT / "datasets" / "processed"
 
 TARGET = "DelaySeverity"
 

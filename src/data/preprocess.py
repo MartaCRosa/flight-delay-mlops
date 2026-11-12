@@ -1,4 +1,4 @@
-"""Clean the monthly raw CSVs and split them in time into train / test (data/processed/).
+"""Clean the monthly raw CSVs and split them in time into train / test (datasets/processed/).
 
 Same steps as notebooks/01_preprocessing.ipynb: drop cancelled / diverted flights, drop the
 post-departure columns (scenario A), drop rows with NaN, sort by time and keep ArrDelay as the target.
@@ -22,8 +22,8 @@ import numpy as np
 import pandas as pd
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_RAW_DIR = REPO_ROOT / "data" / "raw"
-DEFAULT_OUT_DIR = REPO_ROOT / "data" / "processed"
+DEFAULT_RAW_DIR = REPO_ROOT / "datasets" / "raw"
+DEFAULT_OUT_DIR = REPO_ROOT / "datasets" / "processed"
 
 DEFAULT_YEARS = [2022, 2023]
 

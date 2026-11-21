@@ -1,0 +1,34 @@
+# Data pipeline. "dvc repro" reruns only the stages whose code, inputs or command changed; dvc.lock keeps the hashes.
+vars:
+  - years: 2022 2023   # BTS years in the dataset: changing them builds a new dataset
+
+stages:
+  download:
+    cmd: python -m src.data.download --years ${years}
+    deps:
+      - src/data/download.py
+    outs:
+      - data/raw:
+          cache: false    # large and downloadable again from BTS: only its hash is kept
+          persist: true   # not deleted before a rerun, so only the missing months are downloaded
+
+  preprocess:
+    cmd: python -m src.data.preprocess --years ${years}
+    deps:
+      - src/data/preprocess.py
+      - data/raw
+    outs:
+      - data/processed/flights_clean.parquet:
+          cache: false    # only read by notebooks/02 and has the same rows as train + test
+      - data/processed/train.parquet
+      - data/processed/test.parquet
+
+  feature_selection:
+    cmd: python -m src.data.feature_selection
+    deps:
+      - src/data/feature_selection.py
+      - src/common_functions.py
+      - data/processed/train.parquet
+    outs:
+      - data/processed/train_clean.parquet
+      - data/processed/train_selected.parquet

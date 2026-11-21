@@ -2,4 +2,4 @@
     analytics = false
     remote = vm1
 ['remote "vm1"']
-    url = ssh://admin@joaopicado-mlflow.internal.dei.uc.pt/home/admin/dvc-store
+    url = /home/admin/dvc-store

@@ -101,20 +101,15 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # dvc.yaml in the data image, as the runner's user (so the next checkout can delete the files it writes).
-      # That user does not exist inside the image, so HOME and USER (which DVC reads) are passed in.
-      # The remote is the local folder here, not the SSH address in .dvc/config.
-      # pull: the data of the current dvc.lock | repro: reruns only the stages whose code, inputs or years changed
-      # (download only fetches the missing months) | push: saves the new outputs in the remote.
+      # pull: the data of the current dvc.lock | repro: reruns only what changed | push: saves the new data in the remote.
+      # Runs as the runner's user, so the next checkout can delete the files (DVC needs HOME and USER for that user).
       - name: Run the DVC pipeline
         run: >
           docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e USER="$(id -un)"
           -v "$PWD:/app" -v /home/admin/dvc-store:/home/admin/dvc-store
-          "$IMAGE_PREFIX/data:$IMAGE_TAG" sh -c
-          "dvc remote modify --local vm1 url /home/admin/dvc-store && dvc pull --allow-missing && dvc repro && dvc push"
+          "$IMAGE_PREFIX/data:$IMAGE_TAG" sh -c "dvc pull && dvc repro && dvc push"
 
-      # A new dvc.lock (the data changed) goes back to develop, so git records which data each commit trained on.
-      # A push made with GITHUB_TOKEN does not start another run. It fails if develop moved meanwhile: the next run redoes it.
+      # If the data changed, the new dvc.lock goes to develop (a push made with GITHUB_TOKEN does not start another run)
       - name: Commit the new data version
         run: |
           git add dvc.lock

@@ -1,0 +1,5 @@
+[core]
+    analytics = false
+    remote = vm1
+['remote "vm1"']
+    url = /home/admin/dvc-store

@@ -2,10 +2,10 @@
 
 Website: www.transtats.bts.gov/DL_SelectFields.aspx?gnoyr_VQ=FGJ&QO_fu146_anzr=b0-gvzr
 
-Usage:
-    python -m src.data.download                       # 2022 and 2023, all months
+Usage (the years of the pipeline are in dvc.yaml, which runs this script with "dvc repro"):
+    python -m src.data.download --years 2022 2023             # all months of 2022 and 2023
     python -m src.data.download --years 2022 --months 1 2
-    python -m src.data.download --force               # Download everything again
+    python -m src.data.download --years 2022 2023 --force     # Download everything again
 
 Features:
 - Idempotent: skips months that have already been downloaded.
@@ -34,7 +34,6 @@ BASE_URL = (
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_RAW_DIR = REPO_ROOT / "datasets" / "raw"
 
-DEFAULT_YEARS = [2022, 2023]
 DEFAULT_COLUMNS = [
     # Year time features
     "Year", "Month", "DayofMonth", "DayOfWeek", "Quarter", "FlightDate",
@@ -111,7 +110,7 @@ def download_month(year: int, month: int, raw_dir: Path = DEFAULT_RAW_DIR, colum
     return target
 
 
-def download_all(years: list[int] = DEFAULT_YEARS, months: list[int] | None = None,
+def download_all(years: list[int], months: list[int] | None = None,
                 raw_dir: Path = DEFAULT_RAW_DIR, columns: list[str] | None = None,
                 force: bool = False) -> list[Path]:
     months = months or list(range(1, 13))
@@ -120,7 +119,7 @@ def download_all(years: list[int] = DEFAULT_YEARS, months: list[int] | None = No
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--years", type=int, nargs="+", default=DEFAULT_YEARS)
+    p.add_argument("--years", type=int, nargs="+", required=True)
     p.add_argument("--months", type=int, nargs="+", default=list(range(1, 13)))
     p.add_argument("--raw-dir", type=Path, default=DEFAULT_RAW_DIR)
     p.add_argument("--force", action="store_true", help="re-descarrega mesmo que exista")

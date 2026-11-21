@@ -1,0 +1,33 @@
+# Data pipeline. "dvc repro" reruns only the stages whose code, inputs or command changed; dvc.lock keeps the hashes.
+# Every output is stored in the DVC remote ("dvc push"), so "dvc pull" brings back the raw CSVs and the parquets.
+vars:
+  - years: 2022 2023   # BTS years in the dataset: changing them builds a new dataset
+
+stages:
+  download:
+    cmd: python -m src.data.download --years ${years}
+    deps:
+      - src/data/download.py
+    outs:
+      - datasets/raw:
+          persist: true   # not deleted before a rerun, so only the missing months are downloaded
+
+  preprocess:
+    cmd: python -m src.data.preprocess --years ${years}
+    deps:
+      - src/data/preprocess.py
+      - datasets/raw
+    outs:
+      - datasets/processed/flights_clean.parquet
+      - datasets/processed/train.parquet
+      - datasets/processed/test.parquet
+
+  feature_selection:
+    cmd: python -m src.data.feature_selection
+    deps:
+      - src/data/feature_selection.py
+      - src/common_functions.py
+      - datasets/processed/train.parquet
+    outs:
+      - datasets/processed/train_clean.parquet
+      - datasets/processed/train_selected.parquet

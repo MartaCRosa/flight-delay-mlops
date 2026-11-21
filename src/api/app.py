@@ -33,7 +33,7 @@ class ClassifyRequest(BaseModel):
 
 # by calling /classify with a list of instances, the user gets a list of classifications (one per instance).
 # AvgDepDelay is computed over the instances of the request: each flight gets the mean DepDelay of the other flights
-# of the request that took off from its Origin in the 2 hours before its scheduled departure (needs Year, Month,
+# of the request that took off from its Origin in the AVG_DEP_DELAY_WINDOW minutes (common_functions.py) before its scheduled departure (needs Year, Month,
 # DayofMonth, CRSDepTime, Origin; flights with a null DepDelay have not taken off). Any field can be null.
 @app.post("/classify")
 def classify(request: ClassifyRequest) -> dict[str, list[str]]:

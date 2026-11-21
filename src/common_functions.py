@@ -16,7 +16,7 @@ CATEGORICAL = {
 
 # AvgDepDelay (avg_dep_delay below): minutes of departures before the scheduled time that are averaged.
 # Training (src/data/past_delays.py) and the API use this same value.
-AVG_DEP_DELAY_WINDOW = 120
+AVG_DEP_DELAY_WINDOW = 240
 
 # Separates the airports in one sorted array of keys: airport code * AIRPORT_STRIDE + minutes.
 # Must be larger than any time in minutes since 1970 (~1e9 is the year 3870).

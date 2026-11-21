@@ -23,7 +23,10 @@ in minutes, already across midnight). Both are in the origin's local time, which
 compared, since they all leave from the same airport. Only the clean flights are used, so cancelled and diverted
 flights (removed by preprocess.py) do not count, although diverted ones did take off (~0.3% of the flights).
 
-Usage (from the repository root; the window of the pipeline is in dvc.yaml):
+The computation itself is avg_dep_delay in src/common_functions.py: the API runs the same code over the flights of each
+/classify request, with the same window (AVG_DEP_DELAY_WINDOW).
+
+Usage (from the repository root):
     python -m src.data.past_delays
     python -m src.data.past_delays --window 60
 """
@@ -33,9 +36,9 @@ import logging
 import sys
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 
+from src.common_functions import AVG_DEP_DELAY_WINDOW, avg_dep_delay
 from src.data.preprocess import split
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -43,55 +46,11 @@ DEFAULT_IN_PATH = REPO_ROOT / "datasets" / "processed" / "flights_clean.parquet"
 DEFAULT_OUT_DIR = REPO_ROOT / "datasets" / "processed"
 
 FEATURE = "AvgDepDelay"
-DEFAULT_WINDOW = 120   # minutes of departures before the scheduled time that are averaged
-
-# Separates the airports in one sorted array of keys: airport code * AIRPORT_STRIDE + minutes.
-# Must be larger than any time in minutes since 1970 (~1e9 is the year 3870).
-AIRPORT_STRIDE = 10**9
 
 log = logging.getLogger("past_delays")
 
 
-# Used to put every scheduled departure on one time axis: minutes since 1970-01-01, in the origin's local time
-def scheduled_minutes(df: pd.DataFrame) -> np.ndarray:
-    dates = pd.to_datetime(df[["Year", "Month", "DayofMonth"]].rename(columns=str.lower).rename(columns={"dayofmonth": "day"}))
-    days = (dates - pd.Timestamp("1970-01-01")).dt.days.to_numpy(np.int64)
-    hhmm = df["CRSDepTime"].to_numpy(np.int64)
-    return days * 1440 + (hhmm // 100) * 60 + hhmm % 100   # 2400 -> 1440 = midnight of the next day
-
-
-# Used to compute AvgDepDelay for every row (vectorised: one sort + two binary searches, no loop over airports)
-def avg_dep_delay(df: pd.DataFrame, window: int = DEFAULT_WINDOW) -> pd.Series:
-    airport = df["Origin"].astype("category").cat.codes.to_numpy(np.int64) * AIRPORT_STRIDE
-    scheduled = scheduled_minutes(df)
-    delay = df["DepDelay"].to_numpy(np.float64)
-    departed = ~np.isnan(delay)
-    actual = scheduled + np.where(departed, delay, 0).astype(np.int64)   # actual departure, in minutes
-
-    # departures of all airports in one array, sorted by (airport, actual time), with the running sum of their delays
-    keys = airport[departed] + actual[departed]
-    order = np.argsort(keys, kind="stable")
-    keys = keys[order]
-    cumsum = np.concatenate([[0.0], np.cumsum(delay[departed][order])])
-
-    # departures of the same airport with actual time in [scheduled - window, scheduled)
-    query = airport + scheduled
-    hi = np.searchsorted(keys, query, side="left")            # first departure at or after the scheduled time
-    lo = np.searchsorted(keys, query - window, side="left")   # first departure inside the window
-    total = cumsum[hi] - cumsum[lo]
-    count = (hi - lo).astype(np.float64)
-
-    # the flight itself is inside its own window only when it left early: take it out
-    own = departed & (actual < scheduled) & (actual >= scheduled - window)
-    total[own] -= delay[own]
-    count[own] -= 1
-
-    with np.errstate(invalid="ignore", divide="ignore"):
-        avg = np.where(count > 0, total / count, np.nan)
-    return pd.Series(avg, index=df.index, name=FEATURE)
-
-
-def run(in_path: Path, out_dir: Path, window: int) -> None:
+def run(in_path: Path, out_dir: Path, window: int = AVG_DEP_DELAY_WINDOW) -> None:
     df = pd.read_parquet(in_path)
     log.info("Loaded %s | %s rows x %d columns", in_path, f"{df.shape[0]:,}", df.shape[1])
 
@@ -110,7 +69,8 @@ def run(in_path: Path, out_dir: Path, window: int) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--window", type=int, default=DEFAULT_WINDOW, help="minutes of past departures averaged")
+    p.add_argument("--window", type=int, default=AVG_DEP_DELAY_WINDOW,
+                   help="minutes of past departures averaged (the API always uses AVG_DEP_DELAY_WINDOW: only change it to experiment)")
     p.add_argument("--input", type=Path, default=DEFAULT_IN_PATH)
     p.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR)
     args = p.parse_args(argv)

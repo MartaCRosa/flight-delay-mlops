@@ -2,7 +2,6 @@
 # Every output is stored in the DVC remote ("dvc push"), so "dvc pull" brings back the raw CSVs and the parquets.
 vars:
   - years: 2022 2023   # BTS years in the dataset: changing them builds a new dataset
-  - delay_window: 120  # minutes of past departures averaged into AvgDepDelay (past_delays.py)
 
 stages:
   download:
@@ -21,10 +20,11 @@ stages:
     outs:
       - datasets/processed/flights_clean.parquet
 
-  past_delays:   # adds AvgDepDelay, then the target and the temporal split (functions of preprocess.py)
-    cmd: python -m src.data.past_delays --window ${delay_window}
+  past_delays:   # adds AvgDepDelay (common_functions.py, window AVG_DEP_DELAY_WINDOW), then the target and the temporal split (preprocess.py)
+    cmd: python -m src.data.past_delays
     deps:
       - src/data/past_delays.py
+      - src/common_functions.py
       - src/data/preprocess.py
       - datasets/processed/flights_clean.parquet
     outs:

@@ -12,15 +12,20 @@ import urllib.request
 
 from src.common_functions import LABELS
 
-# Two flights of 2023-10-01 (test months), with the raw fields the model needs (PREZIP names, as in the evaluation requests),
-# + AvgDepDelay: the average departure delay at the origin before CRSDepTime, as computed by src/data/past_delays.py.
+# Three real flights around midnight of 2023-09-30 (test months), with the raw fields of the evaluation requests (PREZIP names).
+# The API computes AvgDepDelay from the flights of the request: DEN->CLT took off at 23:55 (-4) and DEN->PHL at 23:57 (-8),
+# so DEN->PHL gets -4 and DEN->CLT gets -8 (DEN->PHL left early, before 23:59). SEA->MSP has no earlier departure from SEA
+# in the request (null); its DepDelay is null, as a flight that has not taken off yet.
 INSTANCES = [
-    {"DayofMonth": 1, "Month": 10, "Quarter": 4, "DayOfWeek": 7, "CRSDepTime": 5, "CRSArrTime": 538,
+    {"Year": 2023, "Month": 9, "DayofMonth": 30, "Quarter": 3, "DayOfWeek": 6, "CRSDepTime": 2359, "CRSArrTime": 515,
+        "Origin": "DEN", "Dest": "CLT", "DOT_ID_Reporting_Airline": 19805, "Distance": 1337.0, "CRSElapsedTime": 196.0,
+        "OriginWac": 82, "DestWac": 36, "OriginCityMarketID": 30325, "DestCityMarketID": 31057, "DepDelay": -4.0},
+    {"Year": 2023, "Month": 10, "DayofMonth": 1, "Quarter": 4, "DayOfWeek": 7, "CRSDepTime": 5, "CRSArrTime": 538,
         "Origin": "DEN", "Dest": "PHL", "DOT_ID_Reporting_Airline": 19805, "Distance": 1558.0, "CRSElapsedTime": 213.0,
-        "OriginWac": 82, "DestWac": 23, "OriginCityMarketID": 30325, "DestCityMarketID": 34100, "AvgDepDelay": 18.64},
-    {"DayofMonth": 1, "Month": 10, "Quarter": 4, "DayOfWeek": 7, "CRSDepTime": 30, "CRSArrTime": 543,
+        "OriginWac": 82, "DestWac": 23, "OriginCityMarketID": 30325, "DestCityMarketID": 34100, "DepDelay": -8.0},
+    {"Year": 2023, "Month": 10, "DayofMonth": 1, "Quarter": 4, "DayOfWeek": 7, "CRSDepTime": 30, "CRSArrTime": 543,
         "Origin": "SEA", "Dest": "MSP", "DOT_ID_Reporting_Airline": 19790, "Distance": 1399.0, "CRSElapsedTime": 193.0,
-        "OriginWac": 93, "DestWac": 63, "OriginCityMarketID": 30559, "DestCityMarketID": 31650, "AvgDepDelay": 8.23},
+        "OriginWac": 93, "DestWac": 63, "OriginCityMarketID": 30559, "DestCityMarketID": 31650, "DepDelay": None},
 ]
 STARTUP_TIMEOUT = 300   # seconds: the API only answers after loading the model from MLflow
 

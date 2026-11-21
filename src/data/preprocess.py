@@ -8,8 +8,8 @@ Writes:
     flights_clean.parquet           all the clean rows, raw columns + ArrDelay
     train.parquet, test.parquet     temporal split (~15% most recent months = test), + ym and DelaySeverity
 
-Usage (from the repository root):
-    python -m src.data.preprocess
+Usage (from the repository root; the years of the pipeline are in dvc.yaml, which runs this script with "dvc repro"):
+    python -m src.data.preprocess --years 2022 2023
     python -m src.data.preprocess --years 2022 --months 1 2
 """
 
@@ -24,8 +24,6 @@ import pandas as pd
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_RAW_DIR = REPO_ROOT / "datasets" / "raw"
 DEFAULT_OUT_DIR = REPO_ROOT / "datasets" / "processed"
-
-DEFAULT_YEARS = [2022, 2023]
 
 # Only known after departure: removed for scenario A (prediction before departure).
 SCENARIO_B_COLS = ["DepDelay", "TaxiOut"]
@@ -145,7 +143,7 @@ def run(years: list[int], months: list[int], raw_dir: Path, out_dir: Path) -> No
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--years", type=int, nargs="+", default=DEFAULT_YEARS)
+    p.add_argument("--years", type=int, nargs="+", required=True)
     p.add_argument("--months", type=int, nargs="+", default=list(range(1, 13)))
     p.add_argument("--raw-dir", type=Path, default=DEFAULT_RAW_DIR)
     p.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR)

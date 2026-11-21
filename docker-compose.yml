@@ -19,7 +19,7 @@ services:
       interval: 5s
       retries: 12
 
-  # The image has every script in src/data/, but its CMD (src/data/Dockerfile) only runs three, in order:
+  # The image's CMD is "dvc repro": it runs the stages of dvc.yaml whose code, inputs or years changed, in order:
   #   download           raw monthly CSVs -> datasets/raw
   #   preprocess         flights_clean, train and test.parquet (test is what training evaluates on)
   #   feature_selection  train_clean.parquet (what training reads) and train_selected.parquet (not used yet)
@@ -27,11 +27,11 @@ services:
   data:
     build:
       context: .
-      dockerfile: src/data/Dockerfile   # download -> preprocess -> feature_selection (the image's CMD)
+      dockerfile: src/data/Dockerfile
     image: flight-delay-data
     profiles: ["data"]   # not started by "docker compose up": it runs once with "docker compose run"
     volumes:
-      - ./datasets:/app/datasets   # raw CSVs (datasets/raw) and parquets (datasets/processed) stay on the host
+      - .:/app   # the whole repository (DVC needs dvc.yaml, dvc.lock and .git); the data stays in datasets/ on the host
 
   train:
     build:

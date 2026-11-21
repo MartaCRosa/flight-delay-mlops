@@ -1,0 +1,64 @@
+schema: '2.0'
+stages:
+  download:
+    cmd: python -m src.data.download --years 2022 2023
+    deps:
+    - path: src/data/download.py
+      hash: md5
+      md5: c75c1beccc20eacca0b7533991b2a698
+      size: 5444
+    outs:
+    - path: datasets/raw
+      hash: md5
+      md5: 7aed76adaa24eaebc5359ed5d6734181.dir
+      size: 1533093705
+      nfiles: 24
+  preprocess:
+    cmd: python -m src.data.preprocess --years 2022 2023
+    deps:
+    - path: datasets/raw
+      hash: md5
+      md5: 7aed76adaa24eaebc5359ed5d6734181.dir
+      size: 1533093705
+      nfiles: 24
+    - path: src/data/preprocess.py
+      hash: md5
+      md5: 26fa6c0886e1e3aaf382352f2333d096
+      size: 6716
+    outs:
+    - path: datasets/processed/flights_clean.parquet
+      hash: md5
+      md5: 70602235f99f6cdafd996056479c1067
+      size: 204618181
+    - path: datasets/processed/test.parquet
+      hash: md5
+      md5: d84335ee55b4cd8fe3b9394c8ef3116e
+      size: 26814718
+    - path: datasets/processed/train.parquet
+      hash: md5
+      md5: d9c1216787babcf2d355d43304e5b867
+      size: 180977938
+  feature_selection:
+    cmd: python -m src.data.feature_selection
+    deps:
+    - path: datasets/processed/train.parquet
+      hash: md5
+      md5: d9c1216787babcf2d355d43304e5b867
+      size: 180977938
+    - path: src/common_functions.py
+      hash: md5
+      md5: 73214b7c2ce454fd894c87bd9141a611
+      size: 1511
+    - path: src/data/feature_selection.py
+      hash: md5
+      md5: 5206bce065187395c7ec4facb4b3055b
+      size: 2960
+    outs:
+    - path: datasets/processed/train_clean.parquet
+      hash: md5
+      md5: cffe613f07f6eee07d00dc7b1d870602
+      size: 127004466
+    - path: datasets/processed/train_selected.parquet
+      hash: md5
+      md5: 472deddb4a29489f036dea04af923caf
+      size: 70286970

@@ -1,3 +1,7 @@
+"""
+python -m src.train.train
+"""
+
 import logging
 import os
 import sys

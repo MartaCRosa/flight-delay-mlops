@@ -12,14 +12,15 @@ import urllib.request
 
 from src.common_functions import LABELS
 
-# Two flights from the test months, with the raw fields the model needs (PREZIP names, as in the evaluation requests)
+# Two flights of 2023-10-01 (test months), with the raw fields the model needs (PREZIP names, as in the evaluation requests),
+# + AvgDepDelay: the average departure delay at the origin before CRSDepTime, as computed by src/data/past_delays.py.
 INSTANCES = [
     {"DayofMonth": 1, "Month": 10, "Quarter": 4, "DayOfWeek": 7, "CRSDepTime": 5, "CRSArrTime": 538,
         "Origin": "DEN", "Dest": "PHL", "DOT_ID_Reporting_Airline": 19805, "Distance": 1558.0, "CRSElapsedTime": 213.0,
-        "OriginWac": 82, "DestWac": 23, "OriginCityMarketID": 30325, "DestCityMarketID": 34100},
+        "OriginWac": 82, "DestWac": 23, "OriginCityMarketID": 30325, "DestCityMarketID": 34100, "AvgDepDelay": 18.64},
     {"DayofMonth": 1, "Month": 10, "Quarter": 4, "DayOfWeek": 7, "CRSDepTime": 30, "CRSArrTime": 543,
         "Origin": "SEA", "Dest": "MSP", "DOT_ID_Reporting_Airline": 19790, "Distance": 1399.0, "CRSElapsedTime": 193.0,
-        "OriginWac": 93, "DestWac": 63, "OriginCityMarketID": 30559, "DestCityMarketID": 31650},
+        "OriginWac": 93, "DestWac": 63, "OriginCityMarketID": 30559, "DestCityMarketID": 31650, "AvgDepDelay": 8.23},
 ]
 STARTUP_TIMEOUT = 300   # seconds: the API only answers after loading the model from MLflow
 

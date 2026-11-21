@@ -79,6 +79,14 @@ def load_splits(train_path: Path, test_path: Path) -> dict[str, pd.DataFrame]:
     cut = int(len(train_df) * (1 - VAL_FRAC))
     return {"train": train_df.iloc[:cut], "val": train_df.iloc[cut:], "test": test_df}
 
+# Used to link a run and its model version to the code and the data they came from.
+# git checkout <data_version> && dvc pull (on VM1) brings back exactly the data of that version.
+def lineage_tags() -> dict[str, str]:
+    """{"git_commit", "data_version"} from the environment, only the ones that are set."""
+    tags = {"git_commit": os.getenv("GIT_COMMIT"), "data_version": os.getenv("DATA_VERSION")}
+    return {k: v for k, v in tags.items() if v}
+
+
 # Used to train the model, evaluate it and log it in MLflow
 def train(train_path: Path, test_path: Path) -> int:
     # 1-2. Read the train and test parquets; the last VAL_FRAC of train is the validation set
@@ -133,6 +141,12 @@ def train(train_path: Path, test_path: Path) -> int:
         mlflow.log_dict({"numeric": numeric, "categorical": categorical}, "features.json")
         mlflow.log_metrics({f"{k}_{name}": v for k, m in metrics.items() for name, v in m.items()})
 
+        # Which code and which data version this run used (set by the CI/CD train job; absent in local runs)
+        lineage = lineage_tags()
+        mlflow.set_tags(lineage)
+        if os.getenv("DVC_LOCK"):
+            mlflow.log_artifact(os.environ["DVC_LOCK"])   # the hash of every data file of this data version
+
         # 7. Register the model only if it beats the baseline on the test months
         test_metrics = metrics["test"]
         if test_metrics["f1_macro"] <= test_metrics["baseline_f1_macro"]:
@@ -154,8 +168,12 @@ def train(train_path: Path, test_path: Path) -> int:
         )
         log.info("registered %s version %s", MODEL_NAME, info.registered_model_version)
 
-        # 8. The new version becomes the "staging" candidate; the deploy job promotes it to "production" after its smoke test
-        mlflow.MlflowClient().set_registered_model_alias(MODEL_NAME, "staging", info.registered_model_version)
+        # 8. The new version becomes the "staging" candidate; the deploy job promotes it to "production" after its smoke test.
+        # The lineage also goes on the model version, so the Models page shows which code and data each version came from.
+        client = mlflow.MlflowClient()
+        for key, value in lineage.items():
+            client.set_model_version_tag(MODEL_NAME, info.registered_model_version, key, value)
+        client.set_registered_model_alias(MODEL_NAME, "staging", info.registered_model_version)
     return 0
 
 

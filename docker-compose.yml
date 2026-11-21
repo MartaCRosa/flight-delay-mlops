@@ -19,6 +19,11 @@ services:
       interval: 5s
       retries: 12
 
+  # The image has every script in src/data/, but its CMD (src/data/Dockerfile) only runs three, in order:
+  #   download           raw monthly CSVs -> datasets/raw
+  #   preprocess         flights_clean, train and test.parquet (test is what training evaluates on)
+  #   feature_selection  train_clean.parquet (what training reads) and train_selected.parquet (not used yet)
+  # balance.py is not run: training uses class weights instead of a resampled set (it may be used in the future).
   data:
     build:
       context: .
@@ -26,7 +31,7 @@ services:
     image: flight-delay-data
     profiles: ["data"]   # not started by "docker compose up": it runs once with "docker compose run"
     volumes:
-      - ./data:/app/data   # raw CSVs (data/raw) and parquets (data/processed) stay on the host
+      - ./datasets:/app/datasets   # raw CSVs (datasets/raw) and parquets (datasets/processed) stay on the host
 
   train:
     build:
@@ -39,7 +44,7 @@ services:
       MLFLOW_TRACKING_URI: http://mlflow:5000
       MLFLOW_ARTIFACT_LOCATION: ""   # the server keeps the model files
     volumes:
-      - ./data/processed:/app/data/processed:ro   # TRAIN_DATA and TEST_DATA (.env) point here
+      - ./datasets/processed:/app/datasets/processed:ro   # TRAIN_DATA and TEST_DATA (.env) point here
     depends_on:
       mlflow:
         condition: service_healthy

@@ -101,15 +101,15 @@ jobs:
       - name: Train
         run: >
           docker run --rm --network host
-          -v /home/admin/flight-delay-mlops/data/processed:/app/data/processed:ro
+          -v /home/admin/flight-delay-mlops/datasets/processed:/app/datasets/processed:ro
           -e MLFLOW_TRACKING_URI=http://localhost:5001
-          -e TRAIN_DATA=data/processed/train_clean.parquet
-          -e TEST_DATA=data/processed/test.parquet
+          -e TRAIN_DATA=datasets/processed/train_clean.parquet
+          -e TEST_DATA=datasets/processed/test.parquet
           "$IMAGE_PREFIX/train:$IMAGE_TAG"
 
       # Images not used by any container and older than a week (the disk is small; recent layers stay for the next pull)
       - name: Remove old images
-        if: always()
+        if: always()             # even if the training job fails (the model is not registered, so the deploy does not run)
         run: docker image prune -af --filter "until=168h"
 
   deploy:

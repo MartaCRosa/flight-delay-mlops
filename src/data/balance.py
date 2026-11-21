@@ -1,4 +1,4 @@
-"""Resample the training set to balance the DelaySeverity classes -> data/processed/train_balanced.parquet.
+"""Resample the training set to balance the DelaySeverity classes -> datasets/processed/train_balanced.parquet.
 
 Same steps as notebooks/03_data_sampling.ipynb (without the strategy comparison and plots).
 Strategies (rows per class; more than available = sampled with replacement):
@@ -22,8 +22,8 @@ import numpy as np
 import pandas as pd
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_IN_PATH = REPO_ROOT / "data" / "processed" / "train_clean.parquet"
-DEFAULT_OUT_PATH = REPO_ROOT / "data" / "processed" / "train_balanced.parquet"
+DEFAULT_IN_PATH = REPO_ROOT / "datasets" / "processed" / "train_clean.parquet"
+DEFAULT_OUT_PATH = REPO_ROOT / "datasets" / "processed" / "train_balanced.parquet"
 
 RANDOM_STATE = 42
 TARGET = "DelaySeverity"

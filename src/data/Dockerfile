@@ -1,4 +1,4 @@
-# Data image: downloads the BTS months, builds the parquets in data/processed and exits. The data folder is mounted by docker-compose.yml.
+# Data image: downloads the BTS months, builds the parquets in datasets/processed and exits. The datasets folder is mounted by docker-compose.yml.
 # Built from the repository root: docker build -f src/data/Dockerfile .
 FROM python:3.13-slim
 

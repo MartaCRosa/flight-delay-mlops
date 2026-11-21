@@ -2,7 +2,7 @@
 .git
 .venv
 .env
-data/
+datasets/
 notebooks/
 Documentation/
 mlruns/

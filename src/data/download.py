@@ -1,17 +1,17 @@
-"""Download dos dados BTS On-Time Performance (um CSV por mes) para data/raw/.
+"""Download BTS On-Time Performance data (one CSV per month) to datasets/raw/.
 
-site: www.transtats.bts.gov/DL_SelectFields.aspx?gnoyr_VQ=FGJ&QO_fu146_anzr=b0-gvzr
+Website: www.transtats.bts.gov/DL_SelectFields.aspx?gnoyr_VQ=FGJ&QO_fu146_anzr=b0-gvzr
 
-Uso:
-    python -m src.data.download                       # 2022 e 2023, todos os meses
+Usage:
+    python -m src.data.download                       # 2022 and 2023, all months
     python -m src.data.download --years 2022 --months 1 2
-    python -m src.data.download --force               # volta a descarregar tudo
+    python -m src.data.download --force               # Download everything again
 
-Caracteristicas:
-- Idempotente: meses ja descarregados sao saltados.
-- Escrita atomica: grava em .part e so renomeia no fim (sem ficheiros a meio).
-- Baixo uso de memoria: le o CSV do ZIP em chunks e guarda so as colunas pedidas.
-- Retries com backoff em caso de falha de rede.
+Features:
+- Idempotent: skips months that have already been downloaded.
+- Atomic writes: saves to .part and renames only when complete (no partial files).
+- Low memory usage: reads CSV files from ZIP archives in chunks and keeps only the requested columns.
+- Retries with exponential backoff on network failures.
 """
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ BASE_URL = (
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_RAW_DIR = REPO_ROOT / "data" / "raw"
+DEFAULT_RAW_DIR = REPO_ROOT / "datasets" / "raw"
 
 DEFAULT_YEARS = [2022, 2023]
 DEFAULT_COLUMNS = [

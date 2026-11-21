@@ -134,13 +134,22 @@ jobs:
       # Reads the parquets the data job left in this runner's workspace (same VM1 runner; this job has no checkout)
       # and registers the model in the MLflow server on the same machine, with the alias "staging".
       # train.py exits with 1 when the model does not beat the baseline: the deploy does not run.
+      # Lineage, logged in MLflow with the run and the model version:
+      #   GIT_COMMIT    the commit that started this run (the code)
+      #   DATA_VERSION  the commit whose dvc.lock describes the data: the workspace's HEAD after the data job
+      #                 (the bot's commit if the data changed, otherwise GIT_COMMIT)
+      #   DVC_LOCK      that dvc.lock, with the hash of every data file, saved as a file of the run
       - name: Train
         run: >
           docker run --rm --network host
           -v "$GITHUB_WORKSPACE/datasets/processed:/app/datasets/processed:ro"
+          -v "$GITHUB_WORKSPACE/dvc.lock:/app/dvc.lock:ro"
           -e MLFLOW_TRACKING_URI=http://localhost:5001
           -e TRAIN_DATA=datasets/processed/train_clean.parquet
           -e TEST_DATA=datasets/processed/test.parquet
+          -e GIT_COMMIT="$GITHUB_SHA"
+          -e DATA_VERSION="$(git -C "$GITHUB_WORKSPACE" rev-parse HEAD)"
+          -e DVC_LOCK=dvc.lock
           "$IMAGE_PREFIX/train:$IMAGE_TAG"
 
       # Images not used by any container and older than a week (the disk is small; recent layers stay for the next pull)

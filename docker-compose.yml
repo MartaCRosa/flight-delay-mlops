@@ -21,7 +21,8 @@ services:
 
   # The image's CMD is "dvc repro": it runs the stages of dvc.yaml whose code, inputs or years changed, in order:
   #   download           raw monthly CSVs -> datasets/raw
-  #   preprocess         flights_clean, train and test.parquet (test is what training evaluates on)
+  #   preprocess         flights_clean.parquet (clean rows, still with DepDelay)
+  #   past_delays        flights_plus_delays (+ AvgDepDelay), train and test.parquet (test is what training evaluates on)
   #   feature_selection  train_clean.parquet (what training reads) and train_selected.parquet (not used yet)
   # balance.py is not run: training uses class weights instead of a resampled set (it may be used in the future).
   data:

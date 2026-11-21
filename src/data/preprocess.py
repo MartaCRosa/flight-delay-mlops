@@ -1,12 +1,14 @@
-"""Clean the monthly raw CSVs and split them in time into train / test (datasets/processed/).
+"""Clean the monthly raw CSVs into datasets/processed/flights_clean.parquet.
 
 Same steps as notebooks/01_preprocessing.ipynb: drop cancelled / diverted flights, drop the
 post-departure columns (scenario A), drop rows with NaN, sort by time and keep ArrDelay as the target.
-Then, as at the start of notebooks/02_feature_selection.ipynb: DelaySeverity target and temporal split.
+DepDelay is the exception: it stays, because past_delays.py builds AvgDepDelay from it and then removes it.
 
 Writes:
-    flights_clean.parquet           all the clean rows, raw columns + ArrDelay
-    train.parquet, test.parquet     temporal split (~15% most recent months = test), + ym and DelaySeverity
+    flights_clean.parquet           all the clean rows, raw columns + DepDelay + ArrDelay
+
+The DelaySeverity target and the temporal split (temporal_split, delay_severity below) are applied by
+past_delays.py, after AvgDepDelay is computed over all the rows.
 
 Usage (from the repository root; the years of the pipeline are in dvc.yaml, which runs this script with "dvc repro"):
     python -m src.data.preprocess --years 2022 2023
@@ -27,6 +29,8 @@ DEFAULT_OUT_DIR = REPO_ROOT / "datasets" / "processed"
 
 # Only known after departure: removed for scenario A (prediction before departure).
 SCENARIO_B_COLS = ["DepDelay", "TaxiOut"]
+# Scenario B columns kept for now: past_delays.py needs DepDelay of the earlier flights, then removes it.
+KEEP_FOR_FEATURES = ["DepDelay"]
 
 # Nominal IDs stored as numbers in the raw CSVs.
 ID_COLS = ["DOT_ID_Reporting_Airline", "OriginCityMarketID", "DestCityMarketID", "OriginWac", "DestWac"]
@@ -63,7 +67,7 @@ def basic_preprocess(df: pd.DataFrame, drop_scenario_b_cols: bool = True) -> tup
     steps["after_cancelled_diverted"] = len(df)
 
     if drop_scenario_b_cols:
-        df = df.drop(columns=SCENARIO_B_COLS)
+        df = df.drop(columns=[c for c in SCENARIO_B_COLS if c not in KEEP_FOR_FEATURES])
 
     df = df.dropna()
     steps["after_dropna"] = len(df)
@@ -126,8 +130,10 @@ def run(years: list[int], months: list[int], raw_dir: Path, out_dir: Path) -> No
     clean.to_parquet(clean_path, index=False)
     log.info("Saved %s | %s rows x %d columns", clean_path, f"{len(clean):,}", clean.shape[1])
 
-    train, test = temporal_split(clean)
-    del clean
+
+def split(df: pd.DataFrame, out_dir: Path) -> None:
+    """Add DelaySeverity, split in time and write train.parquet / test.parquet (used by past_delays.py)."""
+    train, test = temporal_split(df)
     train[TARGET] = delay_severity(train["ArrDelay"])
     test[TARGET] = delay_severity(test["ArrDelay"])
 

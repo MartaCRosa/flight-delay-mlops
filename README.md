@@ -16,7 +16,7 @@ The root `requirements.txt` is for local development: all three images plus the 
 | Command | What it does |
 |---|---|
 | `ssh admin@joaopicado-mlflow.internal.dei.uc.pt` | Log in to VM1 |
-| `rsync -av --exclude /.git --exclude /.venv --exclude /datasets --exclude /notebooks --exclude /mlruns --exclude /.claude --exclude __pycache__ ./ admin@joaopicado-mlflow.internal.dei.uc.pt:~/flight-delay-mlops/` | Copy the code to VM1 (run on your machine, from the repo root) |
+| `rsync -av --exclude /.venv --exclude /datasets --exclude /notebooks --exclude /mlruns --exclude /.claude --exclude __pycache__ ./ admin@joaopicado-mlflow.internal.dei.uc.pt:~/flight-delay-mlops/` | Copy the code to VM1 (run on your machine, from the repo root) |
 | `docker compose run --rm --build data` | `dvc repro`: rebuild only the data whose code, inputs or years (in `dvc.yaml`) changed |
 | `dvc dag` / `dvc status` | The data pipeline's stages / which of them are out of date |
 | `docker compose up -d mlflow` | Start MLflow (UI: http://joaopicado-mlflow.internal.dei.uc.pt:5001) |

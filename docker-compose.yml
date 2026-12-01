@@ -60,7 +60,7 @@ services:
     environment:
       MLFLOW_TRACKING_URI: http://mlflow:5000
     ports:
-      - "8000:8000"
+      - "8080:8000"   # same outside port as on the deployment VM
     depends_on:
       mlflow:
         condition: service_healthy

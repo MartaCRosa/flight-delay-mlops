@@ -225,3 +225,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Requests saved by the API when it runs outside Docker (src/api/app.py)
+api_logs/

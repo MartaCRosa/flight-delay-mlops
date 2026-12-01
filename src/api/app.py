@@ -1,4 +1,7 @@
+import json
 import os
+import threading
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -6,7 +9,7 @@ import mlflow
 import pandas as pd
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from src.common_functions import LABELS, avg_dep_delay, build_features
 
@@ -21,11 +24,29 @@ FEATURES = mlflow.models.get_model_info(MODEL_URI).signature.inputs.input_names(
 # Features computed here from the flights of the request instead of being sent (a value sent for them is replaced).
 COMPUTED = {"AvgDepDelay": avg_dep_delay}
 
+# The leaderboard's live requests are saved for the monitoring, one JSON line each: api_logs/classify.jsonl (flights +
+# predictions) and api_logs/labels.jsonl (real outcomes, a few hours later), linked by request_id.
+# Sandbox requests (the same January sample every 5 minutes) are not saved, so they stay out of the live data.
+LOG_DIR = Path("api_logs")
+log_lock = threading.Lock()   # requests run in parallel threads: one write at a time
+
 app = FastAPI(title="Flight delay classifier")
 
 
 class ClassifyRequest(BaseModel):
+    model_config = ConfigDict(extra="allow")   # other fields the leaderboard sends are kept in the saved request
     instances: list[dict[str, Any]]
+    request_id: str | None = None
+    mode: str | None = None   # "live" or "sandbox"
+
+
+# Used to append one live request to api_logs/<kind>.jsonl, with the time it arrived
+def save_live(kind: str, record: dict[str, Any]) -> None:
+    line = json.dumps({"received_at": datetime.now(UTC).isoformat(), **record}, default=str)
+    with log_lock:
+        LOG_DIR.mkdir(exist_ok=True)
+        with (LOG_DIR / f"{kind}.jsonl").open("a") as f:
+            f.write(line + "\n")
 
 
 
@@ -46,7 +67,18 @@ def classify(request: ClassifyRequest) -> dict[str, list[str]]:
         X = build_features(df, FEATURES)
     except (KeyError, ValueError, TypeError) as exc:
         raise HTTPException(422, detail=f"invalid request: {exc}") from exc
-    return {"classifications": [LABELS[p] for p in model.predict(X)]}
+    classifications = [LABELS[p] for p in model.predict(X)]
+    if request.mode == "live":
+        save_live("classify", {**request.model_dump(), "classifications": classifications})
+    return {"classifications": classifications}
+
+# after scoring, the leaderboard sends here the real outcomes of the flights of a request (request_id, mode, labels,
+# outcomes); it only needs HTTP 200
+@app.post("/labels")
+def labels(body: dict[str, Any]) -> dict[str, str]:
+    if body.get("mode") == "live":
+        save_live("labels", body)
+    return {"status": "received"}
 
 # by calling /health, the user gets a simple status message and the model URI
 @app.get("/health")

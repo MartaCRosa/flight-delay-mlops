@@ -21,7 +21,7 @@ The root `requirements.txt` is for local development: all three images plus the 
 | `dvc dag` / `dvc status` | The data pipeline's stages / which of them are out of date |
 | `docker compose up -d mlflow` | Start MLflow (UI: http://joaopicado-mlflow.internal.dei.uc.pt:5001) |
 | `docker compose run --rm --build train` | Train the model and register it in MLflow |
-| `docker compose up -d --build api` | Start the API (http://localhost:8000) |
+| `docker compose up -d --build api` | Start the API (http://localhost:8080) |
 | `docker ps` | List running containers |
 | `docker logs -f <container>` | Follow a container's log |
 | `docker compose logs -f mlflow` | Follow the MLflow log |

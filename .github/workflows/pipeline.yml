@@ -185,11 +185,14 @@ jobs:
           '
 
       # The old container is removed first (same name and port); the API loads the "production" model when it starts,
-      # also after a VM restart (--restart unless-stopped)
+      # also after a VM restart (--restart unless-stopped).
+      # Port 8080 outside (the leaderboard cannot reach 8000 on the DEI VMs), 8000 inside the container.
+      # The api-logs volume keeps the requests and labels the API saves (src/api/app.py) when the container is replaced.
       - name: Replace the API
         run: |
           docker rm -f flight-delay-api || true
-          docker run -d --name flight-delay-api --restart unless-stopped -p 8000:8000 \
+          docker run -d --name flight-delay-api --restart unless-stopped -p 8080:8000 \
+            -v api-logs:/app/api_logs \
             -e MLFLOW_TRACKING_URI -e MODEL_URI="models:/$MODEL_NAME@production" \
             "$IMAGE_PREFIX/api:$IMAGE_TAG"
 

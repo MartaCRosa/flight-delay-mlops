@@ -40,6 +40,11 @@ TARGET = "DelaySeverity"    # stays 0/1/2; the class names are in LABELS (src/co
 CLASSES = list(LABELS)      # 0, 1, 2
 BASELINE_CLASS = 0          # on_time
 
+# Reference for the monitoring of the deployed model, saved with each run as reference.json (see reference()).
+N_BINS = 10                 # quantile bins of each numeric feature
+GROUPS = {"carrier": "DOT_ID_Reporting_Airline", "origin": "Origin"}   # subgroups whose performance is monitored
+MIN_GROUP_ROWS = 100        # a smaller group of the test months gets no reference F1 (too noisy)
+
 EXPERIMENT_NAME = "flight-delay"
 MODEL_NAME = "flight-delay-classifier"
 
@@ -90,6 +95,42 @@ def lineage_tags() -> dict[str, str]:
     tags = {"git_commit": os.getenv("GIT_COMMIT"), "data_version": os.getenv("DATA_VERSION")}
     return {k: v for k, v in tags.items() if v}
 
+# Used to describe the data the model learned from and how it did on the test months: the monitoring compares the
+# live requests and the live performance with this
+def reference(X_train: pd.DataFrame, categorical: list[str], y_test: pd.Series, pred_test: np.ndarray,
+              groups_test: pd.DataFrame, test_metrics: dict[str, float]) -> dict:
+    """reference.json: the distribution of each feature in train and the performance on the test months.
+
+    numeric feature:     share of nulls + share of the other values in each bin [-inf, *edges, inf) (np.histogram)
+    categorical feature: share of each value (a value not listed was never seen in training)
+    """
+    features = {}
+    for c in X_train.columns:
+        col = X_train[c]
+        if c in categorical:
+            features[c] = {"shares": col.value_counts(normalize=True).to_dict()}
+        else:
+            edges = np.unique(col.quantile(np.linspace(0, 1, N_BINS + 1)[1:-1]))   # deciles; repeated ones merged
+            counts, _ = np.histogram(col.dropna(), bins=[-np.inf, *edges, np.inf])
+            features[c] = {"null_share": float(col.isna().mean()), "edges": edges.tolist(), "shares": (counts / counts.sum()).tolist()}
+
+    # macro-F1 of each carrier and origin airport with at least MIN_GROUP_ROWS flights in the test months
+    test = pd.DataFrame({"true": y_test.to_numpy(), "pred": pred_test})
+    f1_by_group = {
+        name: {g: f1_score(d["true"], d["pred"], labels=CLASSES, average="macro")
+               for g, d in test.groupby(groups_test[col].to_numpy()) if len(d) >= MIN_GROUP_ROWS}
+        for name, col in GROUPS.items()
+    }
+    predicted = pd.Series(pred_test).map(LABELS).value_counts(normalize=True)
+    return {
+        "features": features,
+        "test": {
+            "metrics": test_metrics,
+            "f1_macro_by_group": f1_by_group,
+            "predicted_shares": {label: float(predicted.get(label, 0.0)) for label in LABELS.values()},
+        },
+    }
+
 
 # Used to train the model, evaluate it and log it in MLflow
 def train(train_path: Path, test_path: Path) -> int:
@@ -126,11 +167,14 @@ def train(train_path: Path, test_path: Path) -> int:
     pipeline = Pipeline([("encoder", encoder), ("model", model)])
 
     # 5. Evaluate on the validation and test months
-    metrics = {k: evaluate(y[k], pipeline.predict(X[k])) for k in ("val", "test")}
+    pred = {k: pipeline.predict(X[k]) for k in ("val", "test")}
+    metrics = {k: evaluate(y[k], pred[k]) for k in ("val", "test")}
     for k, m in metrics.items():
         log.info("%s metrics: %s", k, {name: round(v, 4) for name, v in m.items()})
 
-    # 6. Log the parameters and the metrics in MLflow
+    # 6. Log the parameters, the metrics and the reference for the monitoring in MLflow
+    group_cols = list(GROUPS.values())
+    groups_test = build_features(pd.read_parquet(test_path, columns=group_cols), group_cols)   # as text, like the API
     setup_mlflow()
     with mlflow.start_run():
         mlflow.log_params({
@@ -144,6 +188,7 @@ def train(train_path: Path, test_path: Path) -> int:
         })
         mlflow.log_dict({"numeric": numeric, "categorical": categorical}, "features.json")
         mlflow.log_metrics({f"{k}_{name}": v for k, m in metrics.items() for name, v in m.items()})
+        mlflow.log_dict(reference(X["train"], categorical, y["test"], pred["test"], groups_test, metrics["test"]), "reference.json")
 
         # Which code and which data version this run used (set by the CI/CD train job; absent in local runs)
         lineage = lineage_tags()

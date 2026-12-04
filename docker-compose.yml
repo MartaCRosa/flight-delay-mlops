@@ -2,14 +2,15 @@ services:
   mlflow:
     image: ghcr.io/mlflow/mlflow:v3.17.2   # official image, same version as src/train and src/api/requirements.txt
     container_name: flight-delay-mlflow
+    restart: unless-stopped   # starts again after a VM restart
     command: >
       mlflow server --host 0.0.0.0 --port 5000
       --backend-store-uri sqlite:////mlflow/mlflow.db --artifacts-destination /mlflow/artifacts
     environment:
-      # host names it answers to: the Docker network, this machine and the MLflow VM (UI and the API on the deployment VM)
-      MLFLOW_SERVER_ALLOWED_HOSTS: "mlflow*,localhost*,127.0.0.1*,joaopicado-mlflow.internal.dei.uc.pt*"
-      # pages that may send requests to it besides localhost: the UI opened through the MLflow VM's address
-      MLFLOW_SERVER_CORS_ALLOWED_ORIGINS: "http://joaopicado-mlflow.internal.dei.uc.pt:5001"
+      # host names it answers to: the Docker network, this machine and the MLflow VM by name or IP (UI and the API on the deployment VM)
+      MLFLOW_SERVER_ALLOWED_HOSTS: "mlflow*,localhost*,127.0.0.1*,joaopicado-mlflow.internal.dei.uc.pt*,10.17.1.4*"
+      # pages that may send requests to it besides localhost: the UI opened through the MLflow VM's name or IP
+      MLFLOW_SERVER_CORS_ALLOWED_ORIGINS: "http://joaopicado-mlflow.internal.dei.uc.pt:5001,http://10.17.1.4:5001"
     ports:
       - "5001:5000"   # 5000 is taken by AirPlay on macOS
     volumes:

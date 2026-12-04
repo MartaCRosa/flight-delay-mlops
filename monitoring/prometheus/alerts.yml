@@ -1,0 +1,84 @@
+# Alert rules, evaluated by Prometheus. Firing alerts show in Grafana (Alerting page and the dashboard) and in
+# Prometheus (/alerts). An alert fires when its condition holds for the whole "for" time.
+# The thresholds are starting values, to adjust with the live data.
+groups:
+  # Performance: needs the labels, so it reacts about one day late
+  - name: performance
+    rules:
+      - alert: ModelF1Drop
+        expr: monitor_f1_macro{source="live"} < ignoring(source) monitor_f1_macro{source="reference"} - 0.10
+        for: 15m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Macro-F1 {{ $value | printf \"%.2f\" }} in the last 24 h with labels: more than 0.10 below the test months"
+
+      # A carrier or origin airport that lost more than 0.15 of macro-F1 beyond what the whole model lost:
+      # (group live - group test) - (overall live - overall test) < -0.15. Catches a group that degrades while the
+      # overall F1 stays stable; when every group drops together, ModelF1Drop fires instead.
+      - alert: GroupF1Drop
+        expr: >
+          (monitor_group_f1_macro{source="live"} - ignoring(source) monitor_group_f1_macro{source="reference"})
+          - scalar(monitor_f1_macro{source="live"} - ignoring(source) monitor_f1_macro{source="reference"})
+          < -0.15
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.group }} {{ $labels.value }}: macro-F1 dropped {{ $value | printf \"%.2f\" }} more than the whole model"
+
+  # Drift: no labels needed, it reacts within the day
+  - name: drift
+    rules:
+      # Month, DayofMonth, Quarter and DayOfWeek are left out: 24 h of requests cover only one or two days
+      - alert: FeatureDrift
+        expr: monitor_feature_psi{feature!~"Month|DayofMonth|Quarter|DayOfWeek"} > 0.25
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.feature }}: PSI {{ $value | printf \"%.2f\" }} against the training data (> 0.25 is a large change)"
+
+      - alert: UnseenValues
+        expr: monitor_feature_unseen_share > 0.05
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.feature }}: {{ $value | humanizePercentage }} of the values were never seen in training"
+
+      - alert: PredictionShift
+        expr: abs(monitor_predicted_share{source="live"} - ignoring(source) monitor_predicted_share{source="reference"}) > 0.15
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.label }}: its share of the predictions differs by {{ $value | humanizePercentage }} from the test months"
+
+  # System: the API and the monitor
+  - name: system
+    rules:
+      - alert: TargetDown
+        expr: up == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.job }} is down: Prometheus cannot read its /metrics"
+
+      # 4xx are left out: the leaderboard sends invalid requests on purpose, and a 422 is the right answer
+      - alert: ServerErrors
+        expr: sum(increase(api_requests_total{status=~"5.."}[15m])) > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: "The API answered {{ $value | printf \"%.0f\" }} requests with a server error in the last 15 min"
+
+      # The leaderboard sends about 1000 live flights every 30 min
+      - alert: NoLiveTraffic
+        expr: increase(api_classified_flights_total{mode="live"}[1h]) == 0
+        for: 30m
+        labels:
+          severity: critical
+        annotations:
+          summary: "No live flights classified in the last hour: is the leaderboard still reaching the API?"

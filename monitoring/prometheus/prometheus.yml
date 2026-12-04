@@ -1,6 +1,10 @@
 # What Prometheus reads and how often. Both are published on the machine Prometheus runs on (host.docker.internal).
 global:
-  scrape_interval: 30s   # the monitor recomputes its metrics every minute
+  scrape_interval: 30s       # the monitor recomputes its metrics every minute
+  evaluation_interval: 30s   # how often the alert rules are checked
+
+rule_files:
+  - alerts.yml
 
 scrape_configs:
   - job_name: api       # requests, errors, response time, flights per mode (src/api/app.py)

@@ -24,6 +24,18 @@ FEATURES = mlflow.models.get_model_info(MODEL_URI).signature.inputs.input_names(
 # Features computed here from the flights of the request instead of being sent (a value sent for them is replaced).
 COMPUTED = {"AvgDepDelay": avg_dep_delay}
 
+# The leaderboard sends the original BTS names (UPPER_SNAKE); our data and model use the PREZIP names.
+# These are the fields the API can use; the other fields of the request are ignored.
+PREZIP_NAMES = {
+    "YEAR": "Year", "QUARTER": "Quarter", "MONTH": "Month", "DAY_OF_MONTH": "DayofMonth", "DAY_OF_WEEK": "DayOfWeek",
+    "OP_CARRIER_AIRLINE_ID": "DOT_ID_Reporting_Airline", "TAIL_NUM": "Tail_Number",
+    "OP_CARRIER_FL_NUM": "Flight_Number_Reporting_Airline",
+    "ORIGIN": "Origin", "ORIGIN_CITY_MARKET_ID": "OriginCityMarketID", "ORIGIN_WAC": "OriginWac",
+    "DEST": "Dest", "DEST_CITY_MARKET_ID": "DestCityMarketID", "DEST_WAC": "DestWac",
+    "CRS_DEP_TIME": "CRSDepTime", "CRS_ARR_TIME": "CRSArrTime",
+    "CRS_ELAPSED_TIME": "CRSElapsedTime", "DISTANCE": "Distance",
+}
+
 # The leaderboard's live requests are saved for the monitoring, one JSON line each: api_logs/classify.jsonl (flights +
 # predictions) and api_logs/labels.jsonl (real outcomes, a few hours later), linked by request_id.
 # Sandbox requests (the same January sample every 5 minutes) are not saved, so they stay out of the live data.
@@ -60,7 +72,7 @@ def save_live(kind: str, record: dict[str, Any]) -> None:
 def classify(request: ClassifyRequest) -> dict[str, list[str]]:
     try:
         # dtype=object keeps each value as sent: a null in one flight would otherwise turn the other IDs into floats (19805 -> "19805.0")
-        df = pd.DataFrame(request.instances, dtype=object)
+        df = pd.DataFrame(request.instances, dtype=object).rename(columns=PREZIP_NAMES)
         for name, compute in COMPUTED.items():
             if name in FEATURES:
                 df[name] = compute(df)

@@ -12,21 +12,22 @@ import urllib.request
 
 from src.common_functions import LABELS
 
-# Three real flights around midnight of 2023-09-30 (test months), with the raw fields of the evaluation requests (PREZIP names).
-# The API computes AvgDepDelay from the flights of the request: DEN->CLT took off at 23:55 (-4) and DEN->PHL at 23:57 (-8),
-# so DEN->PHL gets -4 and DEN->CLT gets -8 (DEN->PHL left early, before 23:59). SEA->MSP has no earlier departure from SEA
-# in the request (null); its DepDelay is null, as a flight that has not taken off yet.
-INSTANCES = [
-    {"Year": 2023, "Month": 9, "DayofMonth": 30, "Quarter": 3, "DayOfWeek": 6, "CRSDepTime": 2359, "CRSArrTime": 515,
-        "Origin": "DEN", "Dest": "CLT", "DOT_ID_Reporting_Airline": 19805, "Distance": 1337.0, "CRSElapsedTime": 196.0,
-        "OriginWac": 82, "DestWac": 36, "OriginCityMarketID": 30325, "DestCityMarketID": 31057, "DepDelay": -4.0},
-    {"Year": 2023, "Month": 10, "DayofMonth": 1, "Quarter": 4, "DayOfWeek": 7, "CRSDepTime": 5, "CRSArrTime": 538,
-        "Origin": "DEN", "Dest": "PHL", "DOT_ID_Reporting_Airline": 19805, "Distance": 1558.0, "CRSElapsedTime": 213.0,
-        "OriginWac": 82, "DestWac": 23, "OriginCityMarketID": 30325, "DestCityMarketID": 34100, "DepDelay": -8.0},
-    {"Year": 2023, "Month": 10, "DayofMonth": 1, "Quarter": 4, "DayOfWeek": 7, "CRSDepTime": 30, "CRSArrTime": 543,
-        "Origin": "SEA", "Dest": "MSP", "DOT_ID_Reporting_Airline": 19790, "Distance": 1399.0, "CRSElapsedTime": 193.0,
-        "OriginWac": 93, "DestWac": 63, "OriginCityMarketID": 30559, "DestCityMarketID": 31650, "DepDelay": None},
-]
+# The example flight of the leaderboard page: its 36 fields, with the original BTS names (UPPER_SNAKE), exactly as sent.
+FLIGHT = {
+    "FL_DATE": "2024-01-08", "YEAR": 2024, "QUARTER": 1, "MONTH": 1, "DAY_OF_MONTH": 8, "DAY_OF_WEEK": 1,
+    "OP_UNIQUE_CARRIER": "9E", "OP_CARRIER_AIRLINE_ID": 20363, "OP_CARRIER": "9E", "TAIL_NUM": "N485PX",
+    "OP_CARRIER_FL_NUM": 4801,
+    "ORIGIN_AIRPORT_ID": 12953, "ORIGIN_AIRPORT_SEQ_ID": 1295304, "ORIGIN_CITY_MARKET_ID": 31703, "ORIGIN": "LGA",
+    "ORIGIN_CITY_NAME": "New York, NY", "ORIGIN_STATE_ABR": "NY", "ORIGIN_STATE_FIPS": 36, "ORIGIN_STATE_NM": "New York",
+    "ORIGIN_WAC": 22,
+    "DEST_AIRPORT_ID": 13871, "DEST_AIRPORT_SEQ_ID": 1387102, "DEST_CITY_MARKET_ID": 33316, "DEST": "OMA",
+    "DEST_CITY_NAME": "Omaha, NE", "DEST_STATE_ABR": "NE", "DEST_STATE_FIPS": 31, "DEST_STATE_NM": "Nebraska",
+    "DEST_WAC": 65,
+    "CRS_DEP_TIME": 856, "DEP_TIME_BLK": "0800-0859", "CRS_ARR_TIME": 1135, "ARR_TIME_BLK": "1100-1159",
+    "CRS_ELAPSED_TIME": 219.0, "DISTANCE": 1148.0, "DISTANCE_GROUP": 5,
+}
+# The same flight with a null field and an airport not in 2022-2023: the leaderboard warns that both will be sent
+INSTANCES = [FLIGHT, {**FLIGHT, "TAIL_NUM": None, "ORIGIN": "XXX"}]
 STARTUP_TIMEOUT = 300   # seconds: the API only answers after loading the model from MLflow
 
 

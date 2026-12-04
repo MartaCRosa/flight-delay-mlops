@@ -1,0 +1,8 @@
+# Grafana reads its data from the Prometheus container (same Docker network)
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    uid: prometheus   # the dashboard refers to it by this id
+    type: prometheus
+    url: http://prometheus:9090
+    isDefault: true

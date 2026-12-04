@@ -1,0 +1,7 @@
+# Grafana loads the dashboards (*.json) of this folder when it starts
+apiVersion: 1
+providers:
+  - name: flight-delay
+    type: file
+    options:
+      path: /etc/grafana/provisioning/dashboards

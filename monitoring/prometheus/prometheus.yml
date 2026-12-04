@@ -1,0 +1,12 @@
+# What Prometheus reads and how often. Both are published on the machine Prometheus runs on (host.docker.internal).
+global:
+  scrape_interval: 30s   # the monitor recomputes its metrics every minute
+
+scrape_configs:
+  - job_name: api       # requests, errors, response time, flights per mode (src/api/app.py)
+    static_configs:
+      - targets: ["host.docker.internal:8080"]
+
+  - job_name: monitor   # drift and performance of the model (src/api/monitor.py)
+    static_configs:
+      - targets: ["host.docker.internal:8001"]

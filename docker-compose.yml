@@ -62,9 +62,59 @@ services:
       MLFLOW_TRACKING_URI: http://mlflow:5000
     ports:
       - "8080:8000"   # same outside port as on the deployment VM
+    volumes:
+      - api-logs:/app/api_logs   # the live requests and labels the API saves, read by the monitor
     depends_on:
       mlflow:
         condition: service_healthy
 
+  # Model monitoring (src/api/monitor.py): the API image with another command. On the deployment VM the deploy job
+  # starts it with "docker run", next to the API; this service is for running everything on one machine.
+  monitor:
+    image: flight-delay-api   # built by the api service
+    container_name: flight-delay-monitor
+    command: python -m src.api.monitor
+    env_file: .env   # MODEL_URI
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+    ports:
+      - "8001:8001"   # its /metrics, read by Prometheus
+    volumes:
+      - api-logs:/app/api_logs:ro
+    depends_on:
+      - api
+
+  # Prometheus and Grafana, on the deployment VM: docker compose up -d prometheus grafana
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    container_name: flight-delay-prometheus
+    restart: unless-stopped
+    command:   # the image's default flags + how long the metrics are kept
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=90d
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus:/etc/prometheus:ro   # a folder, not single files: a new checkout updates what it sees
+      - prometheus-data:/prometheus
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # this machine, where the API (8080) and the monitor (8001) are published
+
+  grafana:
+    image: grafana/grafana:13.3.2
+    container_name: flight-delay-grafana
+    restart: unless-stopped
+    ports:
+      - "3000:3000"   # first login admin / admin, then Grafana asks for a new password
+    volumes:
+      - ./monitoring/grafana/datasources:/etc/grafana/provisioning/datasources:ro   # Prometheus as the data source
+      - ./monitoring/grafana/dashboards:/etc/grafana/provisioning/dashboards:ro     # the monitoring dashboard
+      - grafana-data:/var/lib/grafana
+
 volumes:
   mlflow-data:
+  api-logs:
+    name: api-logs   # the same volume as the API container on the deployment VM (pipeline.yml)
+  prometheus-data:
+  grafana-data:

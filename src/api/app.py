@@ -1,13 +1,15 @@
 import json
 import os
 import threading
+import time
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import mlflow
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request, Response
+from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 from pydantic import BaseModel, ConfigDict
 
 from src.api.features import request_features
@@ -27,7 +29,28 @@ FEATURES = mlflow.models.get_model_info(MODEL_URI).signature.inputs.input_names(
 LOG_DIR = Path("api_logs")
 log_lock = threading.Lock()   # requests run in parallel threads: one write at a time
 
+# System metrics, read by Prometheus at /metrics (the model metrics come from monitor.py)
+REQUESTS = Counter("api_requests_total", "Requests answered, per path and HTTP status", ["path", "status"])
+LATENCY = Histogram("api_request_seconds", "Time to answer a request, per path", ["path"])
+FLIGHTS = Counter("api_classified_flights_total", "Flights classified, per mode", ["mode"])
+for mode in ("live", "sandbox"):
+    FLIGHTS.labels(mode)   # starts at 0, so "no live flights in the last hour" can be measured from the start
+
 app = FastAPI(title="Flight delay classifier")
+
+
+# Used to count and time every request (an unexpected error counts as a 500)
+@app.middleware("http")
+async def measure(request: Request, call_next):
+    path, start = request.url.path, time.perf_counter()
+    try:
+        response = await call_next(request)
+    except Exception:
+        REQUESTS.labels(path, 500).inc()
+        raise
+    REQUESTS.labels(path, response.status_code).inc()
+    LATENCY.labels(path).observe(time.perf_counter() - start)
+    return response
 
 
 class ClassifyRequest(BaseModel):
@@ -58,6 +81,7 @@ def classify(request: ClassifyRequest) -> dict[str, list[str]]:
     except (KeyError, ValueError, TypeError) as exc:
         raise HTTPException(422, detail=f"invalid request: {exc}") from exc
     classifications = [LABELS[p] for p in model.predict(X)]
+    FLIGHTS.labels(request.mode or "none").inc(len(classifications))
     if request.mode == "live":
         save_live("classify", {**request.model_dump(), "classifications": classifications})
     return {"classifications": classifications}
@@ -74,3 +98,8 @@ def labels(body: dict[str, Any]) -> dict[str, str]:
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "model": MODEL_URI}
+
+# Prometheus reads the system metrics here, in its text format
+@app.get("/metrics")
+def metrics() -> Response:
+    return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)

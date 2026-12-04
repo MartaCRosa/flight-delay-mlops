@@ -124,6 +124,7 @@ def reference(X_train: pd.DataFrame, categorical: list[str], y_test: pd.Series, 
     predicted = pd.Series(pred_test).map(LABELS).value_counts(normalize=True)
     return {
         "features": features,
+        "groups": GROUPS,
         "test": {
             "metrics": test_metrics,
             "f1_macro_by_group": f1_by_group,

@@ -159,13 +159,15 @@ jobs:
         run: docker image prune -af --filter "until=168h"
 
   deploy:
-    name: Deploy the API
+    name: Deploy the API and its monitoring
     needs: train
-    runs-on: [self-hosted, vm2]   # VM2: the /classify API
+    runs-on: [self-hosted, vm2]   # VM2: the /classify API and its monitoring
     timeout-minutes: 30
     env:
       MLFLOW_TRACKING_URI: http://joaopicado-mlflow.internal.dei.uc.pt:5001
     steps:
+      - uses: actions/checkout@v5   # docker-compose.yml and monitoring/ (Prometheus and Grafana settings)
+
       - name: Log in to GHCR
         uses: docker/login-action@v3
         with:
@@ -198,6 +200,25 @@ jobs:
 
       - name: Smoke test
         run: docker exec flight-delay-api python -m src.api.smoke_test http://localhost:8000
+
+      # The monitor (src/api/monitor.py): the same image and model as the API, another command. It reads the requests
+      # the API saves (api-logs, read-only) and the reference.json of the production model; its /metrics is on port 8001.
+      - name: Replace the monitor
+        run: |
+          docker rm -f flight-delay-monitor || true
+          docker run -d --name flight-delay-monitor --restart unless-stopped -p 8001:8001 \
+            -v api-logs:/app/api_logs:ro \
+            -e MLFLOW_TRACKING_URI -e MODEL_URI="models:/$MODEL_NAME@production" \
+            "$IMAGE_PREFIX/api:$IMAGE_TAG" python -m src.api.monitor
+
+      # Prometheus and Grafana (docker-compose.yml) are recreated, so they read the rules and the dashboard of this
+      # commit; their data stays in their volumes
+      - name: Start Prometheus and Grafana
+        run: docker compose up -d --force-recreate prometheus grafana
+
+      # The monitor only answers once it has loaded its reference from MLflow: wait up to a minute for it
+      - name: Check the monitor
+        run: curl -sf --retry 20 --retry-delay 3 --retry-all-errors http://localhost:8001/metrics > /dev/null
 
       # Images not used by any container and older than a week (the disk is small)
       - name: Remove old images

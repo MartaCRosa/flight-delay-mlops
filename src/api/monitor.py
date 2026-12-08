@@ -67,7 +67,10 @@ def new_records(kind: str):
             if not line.endswith(b"\n"):   # still being written: read next time
                 return
             offsets[kind] += len(line)
-            yield json.loads(line)
+            try:
+                yield json.loads(line)
+            except json.JSONDecodeError as exc:
+                log.warning("skipped a line of %s that is not JSON: %s", path, exc)
 
 
 # Used to keep the flights of one live request, with the features the model saw and its predictions
@@ -130,10 +133,16 @@ def set_reference(ref: dict[str, Any]) -> None:
 # Used to read the new log lines and recompute every live metric
 def update(ref: dict[str, Any], columns: list[str]) -> None:
     now = datetime.now(UTC)
-    for record in new_records("classify"):
-        add_request(record, columns, now)
-    for record in new_records("labels"):
-        add_labels(record)
+    # A record the monitor cannot use (missing request_id, labels, ...) is skipped: the line is already read, so it is
+    # not retried, and one bad line can not stop the monitor (it would fail on it again after every restart)
+    handlers = {"classify": lambda record: add_request(record, columns, now), "labels": add_labels}
+    for kind, handle in handlers.items():
+        for record in new_records(kind):
+            try:
+                handle(record)
+            except (KeyError, TypeError, ValueError, AttributeError) as exc:   # fields missing or of the wrong type
+                log.warning("skipped a %s record (request_id %s): %r", kind, record.get("request_id")
+                            if isinstance(record, dict) else None, exc)
     for request_id in [r for r, (t, _) in requests.items() if t < now - KEEP]:
         del requests[request_id]
 
@@ -193,7 +202,10 @@ def main() -> None:
     set_reference(ref)
     start_http_server(PORT)
     while True:
-        update(ref, columns)
+        try:
+            update(ref, columns)
+        except Exception:   # keep /metrics up: the next minute tries again
+            log.exception("update failed")
         time.sleep(EVERY)
 
 

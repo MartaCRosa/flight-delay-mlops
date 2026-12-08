@@ -21,7 +21,8 @@ The root `requirements.txt` is for local development: all three images plus the 
 | `docker compose run --rm --build data` | `dvc repro`: rebuild only the data whose code, inputs or years (in `dvc.yaml`) changed |
 | `dvc dag` / `dvc status` | The data pipeline's stages / which of them are out of date |
 | `docker compose up -d mlflow` | Start MLflow (UI: http://joaopicado-mlflow.internal.dei.uc.pt:5001) |
-| `docker compose run --rm --build train` | Train the model and register it in MLflow |
+| `docker compose run --rm --build train` | Train the model and register it in MLflow (hyperparameters in `src/train/params.json`, performance plots in the run's `plots/`) |
+| `docker compose run --rm --build train python -m src.train.tune` | Grid search for better hyperparameters (grid of 54 combinations in `GRID` in `src/train/tune.py`, `--dry-run` lists them) (experiment `flight-delay-tuning`); copy the best ones to `src/train/params.json` |
 | `docker compose up -d --build api` | Start the API (http://localhost:8080) |
 | `docker ps` | List running containers |
 | `docker logs -f <container>` | Follow a container's log |

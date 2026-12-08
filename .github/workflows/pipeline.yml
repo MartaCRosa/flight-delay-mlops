@@ -175,40 +175,78 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # The model the training job marked "staging" becomes "production" (run with the api image, which has MLflow)
-      - name: Promote the model to production
+      # The candidate: the version the training job marked "staging" (read with the api image, which has MLflow).
+      # The new API and monitor are pinned to this version number; "production" only moves to it after the smoke test.
+      - name: Find the candidate model
+        id: model
         run: |
-          docker run --rm -e MLFLOW_TRACKING_URI -e MODEL_NAME "$IMAGE_PREFIX/api:$IMAGE_TAG" python -c '
+          version=$(docker run --rm -e MLFLOW_TRACKING_URI -e MODEL_NAME "$IMAGE_PREFIX/api:$IMAGE_TAG" python -c '
           import os, mlflow
-          client, name = mlflow.MlflowClient(), os.environ["MODEL_NAME"]
-          version = client.get_model_version_by_alias(name, "staging").version
-          client.set_registered_model_alias(name, "production", version)
-          print("production ->", version)
-          '
+          print(mlflow.MlflowClient().get_model_version_by_alias(os.environ["MODEL_NAME"], "staging").version)
+          ' | tail -n 1)
+          echo "candidate: $MODEL_NAME version $version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
-      # The old container is removed first (same name and port); the API loads the "production" model when it starts,
-      # also after a VM restart (--restart unless-stopped).
+      # The running API is stopped and kept as flight-delay-api-previous (same port, so it cannot keep running), so a
+      # failed deploy can bring it back unchanged. The new API loads the candidate when it starts, also after a VM
+      # restart (--restart unless-stopped).
       # Port 8080 outside (the leaderboard cannot reach 8000 on the DEI VMs), 8000 inside the container.
       # The api-logs volume keeps the requests and labels the API saves (src/api/app.py) when the container is replaced.
       - name: Replace the API
+        id: replace
+        env:
+          MODEL_VERSION: ${{ steps.model.outputs.version }}
         run: |
-          docker rm -f flight-delay-api || true
+          docker rm -f flight-delay-api-previous || true
+          if docker inspect flight-delay-api > /dev/null 2>&1; then
+            docker stop flight-delay-api
+            docker rename flight-delay-api flight-delay-api-previous
+          fi
           docker run -d --name flight-delay-api --restart unless-stopped -p 8080:8000 \
             -v api-logs:/app/api_logs \
-            -e MLFLOW_TRACKING_URI -e MODEL_URI="models:/$MODEL_NAME@production" \
+            -e MLFLOW_TRACKING_URI -e MODEL_URI="models:/$MODEL_NAME/$MODEL_VERSION" \
             "$IMAGE_PREFIX/api:$IMAGE_TAG"
 
       - name: Smoke test
         run: docker exec flight-delay-api python -m src.api.smoke_test http://localhost:8000
 
+      # The new API failed to start or failed the smoke test: the previous API (its image and its model) comes back,
+      # "production" is not moved, and the job fails. Only for the steps above: a failure further down does not roll back.
+      - name: Roll back the API
+        if: failure() && steps.replace.conclusion != 'skipped'
+        run: |
+          docker logs --tail 50 flight-delay-api || true
+          docker rm -f flight-delay-api || true
+          if docker inspect flight-delay-api-previous > /dev/null 2>&1; then
+            docker rename flight-delay-api-previous flight-delay-api
+            docker start flight-delay-api
+            echo "rolled back to the previous API"
+          else
+            echo "no previous API to roll back to (first deploy)"
+          fi
+
+      # The candidate passed: it becomes "production" and the previous API is removed
+      - name: Promote the model to production
+        env:
+          MODEL_VERSION: ${{ steps.model.outputs.version }}
+        run: |
+          docker run --rm -e MLFLOW_TRACKING_URI -e MODEL_NAME -e MODEL_VERSION "$IMAGE_PREFIX/api:$IMAGE_TAG" python -c '
+          import os, mlflow
+          mlflow.MlflowClient().set_registered_model_alias(os.environ["MODEL_NAME"], "production", os.environ["MODEL_VERSION"])
+          print("production ->", os.environ["MODEL_VERSION"])
+          '
+          docker rm -f flight-delay-api-previous || true
+
       # The monitor (src/api/monitor.py): the same image and model as the API, another command. It reads the requests
       # the API saves (api-logs, read-only) and the reference.json of the production model; its /metrics is on port 8001.
       - name: Replace the monitor
+        env:
+          MODEL_VERSION: ${{ steps.model.outputs.version }}
         run: |
           docker rm -f flight-delay-monitor || true
           docker run -d --name flight-delay-monitor --restart unless-stopped -p 8001:8001 \
             -v api-logs:/app/api_logs:ro \
-            -e MLFLOW_TRACKING_URI -e MODEL_URI="models:/$MODEL_NAME@production" \
+            -e MLFLOW_TRACKING_URI -e MODEL_URI="models:/$MODEL_NAME/$MODEL_VERSION" \
             "$IMAGE_PREFIX/api:$IMAGE_TAG" python -m src.api.monitor
 
       # Prometheus and Grafana (docker-compose.yml) are recreated, so they read the rules and the dashboard of this

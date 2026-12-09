@@ -189,15 +189,12 @@ def fit(X_train: pd.DataFrame, y_train: pd.Series, X_val: pd.DataFrame, y_val: p
 
 
 # Used to log the performance plots of the run (artifacts in plots/ of the run, Artifacts tab of the MLflow UI)
-def log_plots(pipeline: Pipeline, y_test: pd.Series, pred_test: np.ndarray, proba_test: np.ndarray, ym_test: pd.Series) -> None:
+def log_plots(pipeline: Pipeline, y_test: pd.Series, pred_test: np.ndarray, ym_test: pd.Series) -> None:
     model = pipeline.named_steps["model"]
     figures = {
         "learning_curve": plots.learning_curve(model.evals_result(), model.best_iteration),
         "confusion_matrix_test": plots.confusion_matrix(y_test, pred_test, LABELS),
-        "precision_recall_test": plots.precision_recall(y_test, proba_test, LABELS),
-        "probability_histograms_test": plots.probability_histograms(y_test, proba_test, LABELS),
         "f1_by_month_test": plots.f1_by_month(y_test, pred_test, ym_test, CLASSES),
-        "feature_importance": plots.feature_importance(model, pipeline.named_steps["encoder"].get_feature_names_out()),
     }
     for name, fig in figures.items():
         mlflow.log_figure(fig, f"plots/{name}.png")
@@ -249,7 +246,7 @@ def train(train_path: Path, test_path: Path, params_path: Path = PARAMS_FILE) ->
         mlflow.log_dict(params, "params.json")
         mlflow.log_dict({"numeric": numeric, "categorical": categorical}, "features.json")
         mlflow.log_metrics({f"{k}_{name}": v for k, m in metrics.items() for name, v in m.items()})
-        log_plots(pipeline, y["test"], pred["test"], proba["test"], test_extra["ym"])
+        log_plots(pipeline, y["test"], pred["test"], test_extra["ym"])
         mlflow.log_dict(reference(X["train"], categorical, y["test"], pred["test"], groups_test, metrics["test"]), "reference.json")
 
         # Which code and which data version this run used (set by the CI/CD train job; absent in local runs)

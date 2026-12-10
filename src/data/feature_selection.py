@@ -31,7 +31,7 @@ CLEAN_COLS = [
     "DayofMonth", "Month", "Quarter", "DayOfWeek", "CRSDepMinutes", "CRSArrMinutes",
     "Origin", "Dest", "DOT_ID_Reporting_Airline", "Distance", "CRSElapsedTime",
     "OriginWac", "DestWac", "OriginCityMarketID", "DestCityMarketID",
-    "AvgDepDelay",   # computed by past_delays.py: average departure delay at the origin before CRSDepTime
+    "PrevDayDepDelay",   # computed by past_delays.py: average departure delay at the origin on the previous day
 ]
 
 # Conclusions of the redundancy analysis (standardized covariance + Cramér's V):
@@ -40,7 +40,7 @@ CLEAN_COLS = [
 # - Origin / OriginCityMarketID / OriginWac are nested (same for Dest) -> keep Origin and Dest
 SELECTED_COLS = [
     "DayofMonth", "Month", "DayOfWeek", "CRSDepMinutes", "CRSArrMinutes",
-    "Origin", "Dest", "DOT_ID_Reporting_Airline", "Distance", "AvgDepDelay",
+    "Origin", "Dest", "DOT_ID_Reporting_Airline", "Distance", "PrevDayDepDelay",
 ]
 
 log = logging.getLogger("feature_selection")

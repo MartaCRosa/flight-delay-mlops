@@ -20,7 +20,7 @@ stages:
     outs:
       - datasets/processed/flights_clean.parquet
 
-  past_delays:   # adds AvgDepDelay (common_functions.py, window AVG_DEP_DELAY_WINDOW), then the target and the temporal split (preprocess.py)
+  past_delays:   # adds PrevDayDepDelay (common_functions.py, lag PREV_DAY_LAG), then the target and the temporal split (preprocess.py)
     cmd: python -m src.data.past_delays
     deps:
       - src/data/past_delays.py

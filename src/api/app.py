@@ -12,7 +12,7 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 from pydantic import BaseModel, ConfigDict
 
-from src.api.features import request_features
+from src.api.features import PastDelays, request_features
 from src.common_functions import LABELS
 
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
@@ -28,6 +28,11 @@ FEATURES = mlflow.models.get_model_info(MODEL_URI).signature.inputs.input_names(
 # Sandbox requests (the same January sample every 5 minutes) are not saved, so they stay out of the live data.
 LOG_DIR = Path("api_logs")
 log_lock = threading.Lock()   # requests run in parallel threads: one write at a time
+
+# The real delays of the live flights (from /labels), for PrevDayDepDelay: the saved logs bring back the ones received
+# before this start, and every new /labels adds more.
+past = PastDelays()
+past.load(LOG_DIR)
 
 # System metrics, read by Prometheus at /metrics (the model metrics come from monitor.py)
 REQUESTS = Counter("api_requests_total", "Requests answered, per path and HTTP status", ["path", "status"])
@@ -73,17 +78,18 @@ def save_live(kind: str, record: dict[str, Any]) -> None:
 # -- Endpoints --
 
 # by calling /classify with a list of instances, the user gets a list of classifications (one per instance).
-# The instances become the model input in features.py (BTS names -> our names, AvgDepDelay computed over the request).
+# The instances become the model input in features.py (BTS names -> our names, PrevDayDepDelay from the past delays).
 @app.post("/classify")
 def classify(request: ClassifyRequest) -> dict[str, list[str]]:
     try:
-        X = request_features(request.instances, FEATURES)
+        X = request_features(request.instances, FEATURES, past)
     except (KeyError, ValueError, TypeError) as exc:
         raise HTTPException(422, detail=f"invalid request: {exc}") from exc
     classifications = [LABELS[p] for p in model.predict(X)]
     FLIGHTS.labels(request.mode or "none").inc(len(classifications))
     if request.mode == "live":
         save_live("classify", {**request.model_dump(), "classifications": classifications})
+        past.add_request(request.request_id, request.instances)   # its real delays come later to /labels
     return {"classifications": classifications}
 
 # after scoring, the leaderboard sends here the real outcomes of the flights of a request (request_id, mode, labels,
@@ -92,6 +98,7 @@ def classify(request: ClassifyRequest) -> dict[str, list[str]]:
 def labels(body: dict[str, Any]) -> dict[str, str]:
     if body.get("mode") == "live":
         save_live("labels", body)
+        past.add_labels(body.get("request_id"), body.get("outcomes"))   # DEP_DELAY of each flight, for PrevDayDepDelay
     return {"status": "received"}
 
 # by calling /health, the user gets a simple status message and the model URI

@@ -30,11 +30,9 @@ groups:
   # Drift: no labels needed, it reacts within the day
   - name: drift
     rules:
-      # Month, DayofMonth, Quarter and DayOfWeek are left out: 24 h of requests cover only one or two days.
-      # The delay feature (AvgDepDelay / PrevDayDepDelay) is left out for now: it is null while the DEP_DELAY it is
-      # computed from has not reached the API, so its PSI is always high.
+      # Month, DayofMonth, Quarter and DayOfWeek are left out: 24 h of requests cover only one or two days
       - alert: FeatureDrift
-        expr: monitor_feature_psi{feature!~"Month|DayofMonth|Quarter|DayOfWeek|.*DepDelay"} > 0.25
+        expr: monitor_feature_psi{feature!~"Month|DayofMonth|Quarter|DayOfWeek"} > 0.25
         for: 1h
         labels:
           severity: warning

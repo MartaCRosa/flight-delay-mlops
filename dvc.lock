@@ -23,8 +23,8 @@ stages:
       nfiles: 24
     - path: src/data/preprocess.py
       hash: md5
-      md5: 0214c433241e7edf9c30fcb0dc412a27
-      size: 7100
+      md5: 3aa9739d4e8e5893055cf99f0a6e5ab5
+      size: 7108
     outs:
     - path: datasets/processed/flights_clean.parquet
       hash: md5
@@ -35,25 +35,25 @@ stages:
     deps:
     - path: datasets/processed/train.parquet
       hash: md5
-      md5: 9d936c75e0bd032fff6fdf6ce7c35aaa
-      size: 232801293
+      md5: 06879b59ff614d3b9b1dd71b4604f12f
+      size: 199539962
     - path: src/common_functions.py
       hash: md5
-      md5: a4ec95400cc34e80161caaa1fca09433
-      size: 5168
+      md5: 77c477bca9eb28dcb6fa0214d138b6eb
+      size: 3705
     - path: src/data/feature_selection.py
       hash: md5
-      md5: 0f6f8699f79cbee031fbf587ce61c3a2
-      size: 3082
+      md5: acc63a180c3fda58869f0e9fa459f2cf
+      size: 3092
     outs:
     - path: datasets/processed/train_clean.parquet
       hash: md5
-      md5: 2be5c3efe2632acf1c011338f31891fb
-      size: 178828617
+      md5: 60820fef8977724727251d37e42757da
+      size: 145567257
     - path: datasets/processed/train_selected.parquet
       hash: md5
-      md5: bb7b08a174609ae9ad5e9ffaea24b757
-      size: 122110996
+      md5: f7c0d22cf4dde3d7df8d636c6c42e47b
+      size: 88849714
   past_delays:
     cmd: python -m src.data.past_delays
     deps:
@@ -63,26 +63,26 @@ stages:
       size: 222243981
     - path: src/common_functions.py
       hash: md5
-      md5: a4ec95400cc34e80161caaa1fca09433
-      size: 5168
+      md5: 77c477bca9eb28dcb6fa0214d138b6eb
+      size: 3705
     - path: src/data/past_delays.py
       hash: md5
-      md5: 70d06d2abae015b401eef35ad90e3aad
-      size: 3967
+      md5: 40e460fa3f11419c54b59168dc4ef9ed
+      size: 3083
     - path: src/data/preprocess.py
       hash: md5
-      md5: 0214c433241e7edf9c30fcb0dc412a27
-      size: 7100
+      md5: 3aa9739d4e8e5893055cf99f0a6e5ab5
+      size: 7108
     outs:
     - path: datasets/processed/flights_plus_delays.parquet
       hash: md5
-      md5: ebd8b627615e3cf8a23de014b3adffbc
-      size: 263844384
+      md5: 7e2cdff5a3df44f17d05f81bab8e193a
+      size: 225893764
     - path: datasets/processed/test.parquet
       hash: md5
-      md5: d9c31c0e0130f20df7a65bed38f53b8c
-      size: 34241066
+      md5: ebc6941dc5fec3f4f67e801de9295ead
+      size: 29516803
     - path: datasets/processed/train.parquet
       hash: md5
-      md5: 9d936c75e0bd032fff6fdf6ce7c35aaa
-      size: 232801293
+      md5: 06879b59ff614d3b9b1dd71b4604f12f
+      size: 199539962

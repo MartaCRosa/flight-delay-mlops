@@ -2,13 +2,13 @@
 
 Same steps as notebooks/01_preprocessing.ipynb: drop cancelled / diverted flights, drop the
 post-departure columns (scenario A), drop rows with NaN, sort by time and keep ArrDelay as the target.
-DepDelay is the exception: it stays, because past_delays.py builds AvgDepDelay from it and then removes it.
+DepDelay is the exception: it stays, because past_delays.py builds PrevDayDepDelay from it and then removes it.
 
 Writes:
     flights_clean.parquet           all the clean rows, raw columns + DepDelay + ArrDelay
 
 The DelaySeverity target and the temporal split (temporal_split, delay_severity below) are applied by
-past_delays.py, after AvgDepDelay is computed over all the rows.
+past_delays.py, after PrevDayDepDelay is computed over all the rows.
 
 Usage (from the repository root; the years of the pipeline are in dvc.yaml, which runs this script with "dvc repro"):
     python -m src.data.preprocess --years 2022 2023

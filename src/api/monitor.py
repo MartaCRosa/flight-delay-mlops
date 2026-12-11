@@ -25,7 +25,7 @@ from dotenv import load_dotenv
 from prometheus_client import Gauge, start_http_server
 from sklearn.metrics import f1_score
 
-from src.api.features import request_features
+from src.api.features import PastDelays, request_features
 from src.common_functions import LABELS
 
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
@@ -53,6 +53,7 @@ log = logging.getLogger("monitor")
 # request_id -> (when it arrived, one row per flight: monitored columns, carrier code, predicted and true class)
 requests: dict[str, tuple[datetime, pd.DataFrame]] = {}
 offsets = {"classify": 0, "labels": 0}   # bytes of each log already read
+past = PastDelays()   # the real delays of the live flights, for PrevDayDepDelay: the same table as the API's
 
 
 # Used to read only what the API wrote since the last call
@@ -78,7 +79,8 @@ def add_request(record: dict[str, Any], columns: list[str], now: datetime) -> No
     arrived = datetime.fromisoformat(record["received_at"])
     if arrived < now - KEEP:
         return
-    flights = request_features(record["instances"], columns)
+    flights = request_features(record["instances"], columns, past)
+    past.add_request(record["request_id"], record["instances"])
     flights["code"] = [i.get("OP_UNIQUE_CARRIER") for i in record["instances"]]   # carrier code shown in the dashboards
     flights["predicted"] = record["classifications"]
     flights["true"] = None
@@ -87,6 +89,7 @@ def add_request(record: dict[str, Any], columns: list[str], now: datetime) -> No
 
 # Used to add the true classes that came to /labels, in the order of the flights of the request
 def add_labels(record: dict[str, Any]) -> None:
+    past.add_labels(record["request_id"], record.get("outcomes"))
     _, flights = requests.get(record["request_id"], (None, None))
     if flights is not None and len(record["labels"]) == len(flights):
         flights["true"] = record["labels"]
@@ -200,6 +203,7 @@ def main() -> None:
     log.info("reference of %s loaded: %d features", model_uri, len(ref["features"]))
 
     set_reference(ref)
+    past.load(LOG_DIR)   # every delay received so far, for the PrevDayDepDelay of the requests read below
     start_http_server(PORT)
     while True:
         try:
